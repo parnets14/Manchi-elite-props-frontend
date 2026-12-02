@@ -35,6 +35,7 @@ const DEFAULT_SETTINGS = {
 };
 const DEFAULT_CONTACT = {
   phone: '+91 98765 43212', email: 'bangalore@manchieliteprops.com',
+  phones: [], emails: [],
   whatsapp: '+91 98765 43212', address: '5th Floor, Prestige Tower, MG Road, Bangalore – 560001',
   city: 'Bangalore', branch: 'MG Road Office', hours: 'Mon – Sat: 9:00 AM – 7:00 PM',
   mapEmbed: '', directions: '', faqs: [],

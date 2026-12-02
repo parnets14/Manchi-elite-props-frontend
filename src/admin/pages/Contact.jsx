@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useData } from '../context/DataContext';
+import { getPhones, getEmails, isValidPhone, isValidEmail, MAX_PHONES, MAX_EMAILS } from '../../utils/contactUtils';
 import {
   MdOutlinePhone, MdOutlineEmail, MdOutlineLocationOn, MdWhatsapp, MdOutlineAccessTime,
   MdOutlineMap, MdOpenInNew, MdOutlineHelpOutline, MdEdit, MdDelete, MdOutlineSave,
@@ -68,6 +69,70 @@ function SaveBar({ dirty, saved, onSave }) {
   );
 }
 
+/* ── Repeatable phone / email list ───────────────────────────────────────── */
+function ContactList({ title, icon, hint, items = [], onChange, max, type, valuePlaceholder, labelPlaceholder, validate, error }) {
+  const update = (i, key, val) => onChange(items.map((x, idx) => (idx === i ? { ...x, [key]: val } : x)));
+  const remove = (i) => onChange(items.filter((_, idx) => idx !== i));
+  const add    = () => items.length < max && onChange([...items, { label: '', value: '' }]);
+  const move   = (i) => { // make this the primary entry
+    const next = [...items]; const [it] = next.splice(i, 1); onChange([it, ...next]);
+  };
+
+  return (
+    <div className="border border-gray-200 bg-white">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 bg-gray-50/70">
+        <p className="flex items-center gap-2 text-gray-700 text-xs font-bold tracking-widest uppercase">
+          <span className="text-[#c9a84c]">{icon}</span>{title}
+          <span className="text-gray-400 font-semibold normal-case tracking-normal">
+            ({items.length}{Number.isFinite(max) ? `/${max}` : ''})
+          </span>
+        </p>
+        <button type="button" onClick={add} disabled={items.length >= max}
+          className="flex items-center gap-1 text-[#c9a84c] text-xs font-bold tracking-widest uppercase hover:underline disabled:text-gray-300 disabled:no-underline disabled:cursor-not-allowed">
+          <PlusIcon /> Add
+        </button>
+      </div>
+
+      <div className="p-4 space-y-3">
+        {items.length === 0 && <p className="text-gray-400 text-sm">None added yet. Click “Add”.</p>}
+        {items.map((it, i) => {
+          const bad = it.value.trim() && !validate(it.value);
+          return (
+            <div key={i}>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="sm:w-40 shrink-0">
+                  <input type="text" value={it.label} onChange={e => update(i, 'label', e.target.value)}
+                    placeholder={labelPlaceholder} className={inp} />
+                </div>
+                <div className="flex-1 flex gap-2">
+                  <input type={type} value={it.value} onChange={e => update(i, 'value', e.target.value)}
+                    placeholder={valuePlaceholder}
+                    className={`${inp} ${bad ? '!border-red-400 !bg-red-50/40' : ''}`} />
+                  {i === 0 ? (
+                    <span className="shrink-0 self-center text-[10px] font-black tracking-widest uppercase px-2 py-1 bg-[#c9a84c]/15 text-[#a07830]">Primary</span>
+                  ) : (
+                    <button type="button" onClick={() => move(i)} title="Make primary"
+                      className="shrink-0 px-2 text-[10px] font-bold tracking-widest uppercase border border-gray-200 text-gray-400 hover:text-[#c9a84c] hover:border-[#c9a84c]">
+                      Set primary
+                    </button>
+                  )}
+                  <button type="button" onClick={() => remove(i)} disabled={items.length <= 1}
+                    title={items.length <= 1 ? 'At least one is required' : 'Remove'}
+                    className="shrink-0 w-10 flex items-center justify-center border border-gray-200 text-gray-400 hover:text-red-500 hover:border-red-300 disabled:opacity-30 disabled:hover:text-gray-400 disabled:hover:border-gray-200 disabled:cursor-not-allowed">
+                    <TrashIcon />
+                  </button>
+                </div>
+              </div>
+              {bad && <p className="text-red-500 text-xs mt-1 sm:ml-[10.5rem]">{error}</p>}
+            </div>
+          );
+        })}
+      </div>
+      {hint && <p className="px-4 pb-3 -mt-1 text-gray-400 text-xs leading-snug">{hint}</p>}
+    </div>
+  );
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    TABS CONFIG
 ═══════════════════════════════════════════════════════════════════════════ */
@@ -84,17 +149,30 @@ export default function AdminContact() {
   const { contact, updateContact, addFaq, updateFaq, deleteFaq, resetContact } = useData();
 
   const [activeTab,  setActiveTab]  = useState('cards');
-  const [info,       setInfo]       = useState({ ...contact });
+  // Load phones/emails as lists, migrating the old single phone/email fields
+  const toForm = (c) => ({ ...c, phones: getPhones(c), emails: getEmails(c) });
+  const [info,       setInfo]       = useState(() => toForm(contact));
   const [infoSaved,  setInfoSaved]  = useState(false);
 
-  useEffect(() => { setInfo({ ...contact }); }, [contact]);
+  useEffect(() => { setInfo(toForm(contact)); }, [contact]);
 
   const infoDirty = JSON.stringify({ ...info, faqs: undefined }) !==
-                    JSON.stringify({ ...contact, faqs: undefined });
+                    JSON.stringify({ ...toForm(contact), faqs: undefined });
+
+  const filledPhones = (info.phones || []).filter(x => x.value.trim());
+  const filledEmails = (info.emails || []).filter(x => x.value.trim());
+  const infoInvalid =
+    filledPhones.length === 0 || filledEmails.length === 0 ||
+    filledPhones.some(x => !isValidPhone(x.value)) ||
+    filledEmails.some(x => !isValidEmail(x.value));
 
   const saveInfo = async () => {
-    const { faqs, ...rest } = info;
-    await updateContact(rest);
+    if (infoInvalid) return;
+    const { faqs: _faqs, ...rest } = info;
+    const phones = (rest.phones || []).filter(x => x.value.trim());
+    const emails = (rest.emails || []).filter(x => x.value.trim());
+    // Keep the single fields in sync for older parts of the site
+    await updateContact({ ...rest, phones, emails, phone: phones[0]?.value || '', email: emails[0]?.value || '' });
     setInfoSaved(true);
     setTimeout(() => setInfoSaved(false), 3000);
   };
@@ -184,8 +262,8 @@ export default function AdminContact() {
             {/* Mini live preview */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6 p-4 bg-gray-50 border border-gray-100">
               {[
-                { icon: <PhoneIcon />,  label: 'Phone',     val: info.phone },
-                { icon: <EmailIcon />,  label: 'Email',     val: info.email },
+                { icon: <PhoneIcon />,  label: `Phone (${(info.phones || []).filter(x => x.value).length})`, val: (info.phones || []).map(x => x.value).filter(Boolean).join(', ') },
+                { icon: <EmailIcon />,  label: `Email (${(info.emails || []).filter(x => x.value).length})`, val: (info.emails || []).map(x => x.value).filter(Boolean).join(', ') },
                 { icon: <WAIcon />,     label: 'WhatsApp',  val: info.whatsapp },
                 { icon: <PinIcon />,    label: 'Address',   val: info.address },
               ].map(({ icon, label, val }) => (
@@ -201,29 +279,44 @@ export default function AdminContact() {
               ))}
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-5">
-              <Field label="Phone" icon={<PhoneIcon />} hint="'Call Us' card and CTA button">
-                <input type="tel" value={info.phone || ''} onChange={e => sf('phone', e.target.value)}
-                  placeholder="+91 98765 43210" className={inp} />
-              </Field>
+            <div className="space-y-6">
+              <ContactList
+                title="Phone Numbers" icon={<PhoneIcon />} type="tel" max={MAX_PHONES}
+                hint="Add one or more numbers. All are shown on the 'Call Us' card, the contact panel and the footer. The Primary number is used for the 'Call Now' buttons."
+                items={info.phones} onChange={list => sf('phones', list)}
+                valuePlaceholder="+91 98765 43210" labelPlaceholder="Label (e.g. Sales)"
+                validate={isValidPhone} error="Enter at least 10 digits"
+              />
 
-              <Field label="WhatsApp" icon={<WAIcon />} hint="WhatsApp chat button link">
-                <input type="tel" value={info.whatsapp || ''} onChange={e => sf('whatsapp', e.target.value)}
-                  placeholder="+91 98765 43210" className={inp} />
-              </Field>
+              <ContactList
+                title="Email Addresses" icon={<EmailIcon />} type="email" max={MAX_EMAILS}
+                hint="Add one or more email addresses. All are shown on the 'Email Us' card, the contact panel and the footer."
+                items={info.emails} onChange={list => sf('emails', list)}
+                valuePlaceholder="info@manchieliteprops.com" labelPlaceholder="Label (e.g. Support)"
+                validate={isValidEmail} error="Enter a valid email address"
+              />
 
-              <Field label="Email" icon={<EmailIcon />} hint="'Email Us' card">
-                <input type="email" value={info.email || ''} onChange={e => sf('email', e.target.value)}
-                  placeholder="info@manchieliteprops.com" className={inp} />
-              </Field>
+              <div className="grid sm:grid-cols-2 gap-5">
+                <Field label="WhatsApp" icon={<WAIcon />} hint="WhatsApp chat button link">
+                  <input type="tel" value={info.whatsapp || ''} onChange={e => sf('whatsapp', e.target.value)}
+                    placeholder="+91 98765 43210" className={inp} />
+                </Field>
 
-              <Field label="Address" icon={<PinIcon />} hint="'Visit Us' card">
-                <input type="text" value={info.address || ''} onChange={e => sf('address', e.target.value)}
-                  placeholder="5th Floor, Prestige Tower, MG Road…" className={inp} />
-              </Field>
+                <Field label="Address" icon={<PinIcon />} hint="'Visit Us' card">
+                  <input type="text" value={info.address || ''} onChange={e => sf('address', e.target.value)}
+                    placeholder="5th Floor, Prestige Tower, MG Road…" className={inp} />
+                </Field>
+              </div>
             </div>
 
-            <SaveBar dirty={infoDirty} saved={infoSaved} onSave={saveInfo} />
+            {infoInvalid && (
+              <p className="mt-4 text-red-500 text-xs">
+                {filledPhones.length === 0 || filledEmails.length === 0
+                  ? 'Add at least one phone number and one email address.'
+                  : 'Please fix the highlighted phone numbers or emails before saving.'}
+              </p>
+            )}
+            <SaveBar dirty={infoDirty && !infoInvalid} saved={infoSaved} onSave={saveInfo} />
           </div>
         )}
 

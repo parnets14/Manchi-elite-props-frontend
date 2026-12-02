@@ -3,15 +3,17 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useData } from '../admin/context/DataContext';
 import { enquiriesAPI, projectsAPI } from '../services/api';
 import CallBackModal from '../components/CallBackModal';
+import FloorPlansPricing from '../components/FloorPlansPricing';
+import { ConstructionIcon, CalendarIcon, BedIcon, SizeIcon, UnitsIcon, AreaIcon } from '../components/FactIcons';
 import {
-  parsePrice, formatLakhs, statusLabel, digitsOnly, mapUrl, whatsappUrl, youtubeEmbed, youtubeThumb,
+  parsePrice, formatLakhs, statusLabel, digitsOnly, mapUrl, whatsappUrl, youtubeEmbed, youtubeThumb, bhkSummary,
 } from '../utils/projectUtils';
 import {
-  MdOutlineLocationOn, MdOutlineShare, MdOutlineLocalOffer, MdOutlineApartment, MdOutlineEvent,
-  MdOutlineVerifiedUser, MdOutlineBed, MdOutlineSquareFoot, MdOutlineDomain, MdOutlineLayers,
+  MdOutlineLocationOn, MdOutlineShare, MdOutlineLocalOffer,
+  MdOutlineVerifiedUser, MdOutlineSquareFoot,
   MdPlayArrow, MdPhotoLibrary, MdClose, MdChevronLeft, MdChevronRight, MdArrowBack, MdCheck,
   MdCheckCircle, MdPhoneInTalk, MdOutlinePerson, MdOutlineEmail, MdOutlinePhone,
-  MdLocalFireDepartment, MdOutlinePlace, MdOutlineFileDownload,
+  MdLocalFireDepartment, MdOutlinePlace, MdOutlineFileDownload, MdOutlineHolidayVillage,
 } from 'react-icons/md';
 
 const MdCrumb = MdChevronRight;
@@ -240,7 +242,13 @@ export default function ProjectDetail() {
     if (!p) return [];
     return [...new Set([p.img, ...(p.gallery || [])].filter(Boolean))].map(src => ({ src, title: p.name }));
   }, [p]);
-  const plans = useMemo(() => (p?.floorPlans || []).filter(f => f.img).map(f => ({ src: f.img, title: f.title })), [p]);
+  // Floor plan images from configurations first, then any extra plan uploads
+  const plans = useMemo(() => {
+    const fromConfigs = (p?.configs || []).filter(c => c.img).map(c => ({ src: c.img, title: [c.bhk, c.size].filter(Boolean).join(' - ') }));
+    const extra = (p?.floorPlans || []).filter(f => f.img).map(f => ({ src: f.img, title: f.title }));
+    const seen = new Set();
+    return [...fromConfigs, ...extra].filter(x => !seen.has(x.src) && seen.add(x.src));
+  }, [p]);
 
   const byBuilder = useMemo(() => {
     const dev = (p?.developer || '').trim().toLowerCase();
@@ -300,7 +308,7 @@ export default function ProjectDetail() {
   const range = parsePrice(p.price);
   const priceText = range ? (range.hi > range.lo ? `${formatLakhs(range.lo)} - ${formatLakhs(range.hi)}` : formatLakhs(range.lo)) : p.price;
   const configs = p.configs || [];
-  const bhkText = p.bedrooms || configs.map(c => c.bhk).filter(Boolean).join(', ');
+  const bhkText = bhkSummary(configs) || p.bedrooms || '';
   const why = p.whyConsider || [];
   const aboutParas = (p.about || p.desc || '').split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
   const hasWa = !!digitsOnly(contact?.whatsapp);
@@ -329,15 +337,15 @@ export default function ProjectDetail() {
   };
 
   const facts = [
-    { icon: MdOutlineApartment, label: 'Project Status', value: statusLabel(p.status) },
-    p.possession && { icon: MdOutlineEvent, label: 'Possession Starting From', value: p.possession },
-  ].filter(Boolean);
+    { icon: ConstructionIcon, label: 'Project Status',          value: statusLabel(p.status) },
+    { icon: CalendarIcon,     label: 'Possession Starting From', value: p.possession || 'On Request' },
+  ];
   const facts2 = [
-    { icon: MdOutlineBed,        label: 'Unit Config',     value: bhkText     || 'On Request' },
-    { icon: MdOutlineSquareFoot, label: 'Size',            value: p.area      || 'On Request' },
-    { icon: MdOutlineDomain,     label: 'Number of Units', value: p.units     || 'On Request' },
-    { icon: MdOutlineLayers,     label: 'Total Area',      value: p.totalArea || 'On Request' },
-  ].filter(Boolean);
+    { icon: BedIcon,   label: 'Unit Config',     value: bhkText ? `${bhkText}${/bhk/i.test(bhkText) ? '' : ' BHK'}` : 'On Request' },
+    { icon: SizeIcon,  label: 'Size',            value: p.area      || 'On Request' },
+    { icon: UnitsIcon, label: 'Number of Units', value: p.units     || 'On Request' },
+    { icon: AreaIcon,  label: 'Total Area',      value: p.totalArea || 'On Request' },
+  ];
 
   const secTitle = 'font-heading text-2xl font-bold text-gray-900 mb-5 pb-3 border-b border-gray-100';
   const card = 'bg-white border border-gray-200 rounded-xl p-6 md:p-8 scroll-mt-40';
@@ -441,6 +449,11 @@ export default function ProjectDetail() {
               {p.status && (
                 <span className="absolute top-4 left-4 bg-gold text-white text-xs font-bold uppercase tracking-wider px-3 py-1 rounded">{statusLabel(p.status)}</span>
               )}
+              {p.tag && (
+                <span className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 bg-red-500 text-white text-xs font-bold px-3 py-1.5 rounded-md shadow">
+                  <MdOutlineHolidayVillage className="w-4 h-4" /> {p.tag}
+                </span>
+              )}
             </button>
 
             {/* Photos tile */}
@@ -487,43 +500,47 @@ export default function ProjectDetail() {
           {/* Price card + why consider */}
           <div className="grid lg:grid-cols-3 gap-4 mt-5">
             <div className="lg:col-span-2 border border-gray-200 rounded-xl p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-gray-100">
-                <div className="flex items-start gap-3">
-                  <MdOutlineLocalOffer className="w-6 h-6 text-gray-500 mt-1" />
-                  <div>
-                    <p className="text-2xl font-black text-gray-900">{priceText}</p>
-                    {p.pricePerSqft && <p className="text-gray-500 text-sm">{p.pricePerSqft} Per Sq. Ft.</p>}
-                  </div>
+              {/* Price */}
+              <div className="flex items-start gap-3 pb-4 border-b border-gray-200">
+                <MdOutlineLocalOffer className="w-7 h-7 text-gray-600 mt-0.5 shrink-0" />
+                <div>
+                  <p className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="text-2xl font-bold text-gray-900">{priceText}</span>
+                    <button onClick={() => setCallBack(true)} className="text-gray-700 text-xs underline underline-offset-2 hover:text-gold">+ Charges</button>
+                  </p>
+                  {p.pricePerSqft && <p className="text-gray-600 text-sm mt-0.5">{p.pricePerSqft} Per Sq. Ft.</p>}
+                </div>
+              </div>
+
+              {/* Status + possession + RERA */}
+              <div className="flex flex-wrap items-center justify-between gap-4 py-4 border-b border-gray-200">
+                <div className="flex flex-wrap gap-8">
+                  {facts.map(({ icon: Icon, label, value }) => (
+                    <div key={label} className="flex items-center gap-2.5">
+                      <Icon className="w-8 h-8 shrink-0" />
+                      <div className="leading-snug"><p className="text-gray-600 text-xs">{label}</p><p className="text-gray-900 font-bold text-sm">{value}</p></div>
+                    </div>
+                  ))}
                 </div>
                 {p.rera && (
                   <button onClick={() => scrollTo('rera')}
-                    className="flex items-center gap-1.5 bg-[#faf3dc] border border-gold/30 text-gray-800 text-xs font-semibold px-3 py-2 rounded-md max-w-full">
+                    className="flex items-center gap-1.5 bg-[#fdf6dc] text-gray-900 text-xs font-semibold px-3 py-2.5 rounded-lg max-w-full hover:bg-[#faefc4]">
                     <MdOutlineVerifiedUser className="w-4 h-4 text-green-600 shrink-0" />
-                    <span className="truncate max-w-[220px]">RERA: {p.rera}</span>
+                    <span className="truncate max-w-[200px]">RERA: {p.rera}</span>
                     <MdChevronRight className="w-4 h-4 shrink-0" />
                   </button>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-4 py-4 border-b border-gray-100">
-                {facts.map(({ icon: Icon, label, value }) => (
-                  <div key={label} className="flex items-start gap-2.5">
-                    <Icon className="w-6 h-6 text-gray-500 shrink-0" />
-                    <div><p className="text-gray-500 text-xs">{label}</p><p className="text-gray-900 font-bold text-sm">{value}</p></div>
+              {/* Config, size, units, area with dividers */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-y-4 pt-4">
+                {facts2.map(({ icon: Icon, label, value }, i) => (
+                  <div key={label} className={`flex items-center gap-2.5 min-w-0 md:px-4 ${i === 0 ? 'md:pl-0' : 'md:border-l md:border-gray-200'}`}>
+                    <Icon className="w-8 h-8 shrink-0" />
+                    <div className="min-w-0 leading-snug"><p className="text-gray-600 text-xs">{label}</p><p className="text-gray-900 font-bold text-sm truncate" title={value}>{value}</p></div>
                   </div>
                 ))}
               </div>
-
-              {facts2.length > 0 && (
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4">
-                  {facts2.map(({ icon: Icon, label, value }) => (
-                    <div key={label} className="flex items-start gap-2.5 min-w-0">
-                      <Icon className="w-6 h-6 text-gray-500 shrink-0" />
-                      <div className="min-w-0"><p className="text-gray-500 text-xs">{label}</p><p className="text-gray-900 font-bold text-sm truncate">{value}</p></div>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
 
             <div className="flex flex-col gap-3">
@@ -622,44 +639,13 @@ export default function ProjectDetail() {
           {/* Floor plans & pricing */}
           {sections.some(s => s.id === 'pricing') && (
             <section id="pricing" className={card}>
+              <p className="text-gray-500 text-xs uppercase tracking-widest">Floor Plans and Pricing</p>
               <h2 className={secTitle}>{p.name} Floor Plans and Pricing</h2>
-              {configs.length > 0 && (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="bg-[#faf7f0] text-gray-700">
-                        <th className="text-left font-semibold px-4 py-3">Unit Type</th>
-                        <th className="text-left font-semibold px-4 py-3">Size</th>
-                        <th className="text-left font-semibold px-4 py-3">Price</th>
-                        <th className="px-4 py-3" />
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100">
-                      {configs.map((c, i) => (
-                        <tr key={i}>
-                          <td className="px-4 py-3 font-semibold text-gray-900">{c.bhk || '-'}</td>
-                          <td className="px-4 py-3 text-gray-600">{c.size || '-'}</td>
-                          <td className="px-4 py-3 font-bold text-gray-900">{c.price || 'On Request'}</td>
-                          <td className="px-4 py-3 text-right">
-                            <button onClick={() => setCallBack(true)} className="text-gold text-xs font-semibold underline underline-offset-2">Get Price Breakup</button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {plans.length > 0 && (
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-6">
-                  {plans.map((fp, i) => (
-                    <button key={fp.src + i} onClick={() => setLightbox({ items: plans, start: i })}
-                      className="border border-gray-200 rounded-lg overflow-hidden hover:border-gold text-left">
-                      <div className="h-40 bg-gray-50"><img src={fp.src} alt={fp.title} className="w-full h-full object-contain" /></div>
-                      <p className="px-3 py-2 text-sm font-semibold text-gray-900 border-t border-gray-100">{fp.title || `Floor Plan ${i + 1}`}</p>
-                    </button>
-                  ))}
-                </div>
-              )}
+              <FloorPlansPricing
+                project={p}
+                onViewPlan={(src, title) => setLightbox({ items: [{ src, title }], start: 0 })}
+                onEnquire={(c) => setCallBack({ note: `${c.bhk}${c.size ? ` - ${c.size}` : ''}` })}
+              />
             </section>
           )}
 
@@ -781,7 +767,10 @@ export default function ProjectDetail() {
 
       {lightbox && <Lightbox items={lightbox.items} start={lightbox.start} onClose={() => setLightbox(null)} />}
       {showVideo && <VideoModal url={p.video} onClose={() => setShowVideo(false)} />}
-      {callBack && <CallBackModal project={p} mode={callBack === 'brochure' ? 'brochure' : 'callback'} onClose={() => setCallBack(false)} />}
+      {callBack && (
+        <CallBackModal project={p} mode={callBack === 'brochure' ? 'brochure' : 'callback'}
+          note={callBack?.note} onClose={() => setCallBack(false)} />
+      )}
     </div>
   );
 }

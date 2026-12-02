@@ -1,7 +1,8 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useData } from '../admin/context/DataContext';
 import { enquiriesAPI } from '../services/api';
+import { getPhones, getEmails, telHref, mailHref } from '../utils/contactUtils';
 import { MdOutlinePhone, MdOutlineEmail, MdOutlinePlace, MdArrowForward, MdOutlineCheckCircle, MdErrorOutline, MdOutlineSend, MdOutlineLock, MdOutlineAccessTime, MdOutlineMap, MdOutlineOpenInNew, MdAdd } from 'react-icons/md';
 import { FaWhatsapp } from 'react-icons/fa';
 import { AiOutlineLoading3Quarters } from 'react-icons/ai';
@@ -9,26 +10,28 @@ import { AiOutlineLoading3Quarters } from 'react-icons/ai';
 export default function Contact() {
   const { contact } = useData();
 
+  const phones = getPhones(contact);
+  const emails = getEmails(contact);
+  const primaryPhone = phones[0]?.value || '';
+
+  // Each card can hold several entries (e.g. 2 phone numbers, 3 emails)
   const contactDetails = [
     {
       icon: <MdOutlinePhone className="w-5 h-5" />,
       label: 'Call Us',
-      value: contact.phone,
-      href: `tel:${contact.phone.replace(/\s/g, '')}`,
+      items: phones.map(p => ({ text: p.value, tag: p.label, href: telHref(p.value) })),
     },
     {
       icon: <MdOutlineEmail className="w-5 h-5" />,
       label: 'Email Us',
-      value: contact.email,
-      href: `mailto:${contact.email}`,
+      items: emails.map(e => ({ text: e.value, tag: e.label, href: mailHref(e.value) })),
     },
     {
       icon: <MdOutlinePlace className="w-5 h-5" />,
       label: 'Visit Us',
-      value: contact.address,
-      href: contact.directions,
+      items: contact.address ? [{ text: contact.address, href: contact.directions || '' }] : [],
     },
-  ];
+  ].filter(d => d.items.length);
 
   const [form, setForm] = useState({ name: '', email: '', phone: '', city: '', type: '', budget: '', message: '' });
   const [submitted, setSubmitted] = useState(false);
@@ -104,23 +107,32 @@ export default function Contact() {
 
             {/* Contact Cards */}
             <div className="space-y-3">
-              {contactDetails.map(({ icon, label, value, href }) => (
-                <a
+              {contactDetails.map(({ icon, label, items }) => (
+                <div
                   key={label}
-                  href={href}
-                  target={href.startsWith('http') ? '_blank' : '_self'}
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-4 bg-white border border-gray-100 shadow-sm px-4 py-4 hover:border-gold/50 hover:shadow-md transition-all duration-300 group"
+                  className="flex items-start gap-4 bg-white border border-gray-100 shadow-sm px-4 py-4 hover:border-gold/50 hover:shadow-md transition-all duration-300 group"
                 >
                   <div className="w-11 h-11 border border-gold/30 flex items-center justify-center text-gold group-hover:bg-gold group-hover:text-white transition-all duration-300 shrink-0">
                     {icon}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-gold text-xs tracking-[0.2em] uppercase font-semibold mb-0.5">{label}</p>
-                    <p className="text-gray-900 font-heading font-semibold text-sm group-hover:text-gold transition-colors duration-300 break-all leading-snug">{value}</p>
+                    <p className="text-gold text-xs tracking-[0.2em] uppercase font-semibold mb-1">{label}</p>
+                    <div className={items.length > 1 ? 'divide-y divide-gray-100' : ''}>
+                      {items.map(({ text, tag, href }) => (
+                        <a key={text} href={href || undefined}
+                          target={href?.startsWith('http') ? '_blank' : undefined}
+                          rel="noopener noreferrer"
+                          className={`flex items-center justify-between gap-3 group/item ${items.length > 1 ? 'py-1.5 first:pt-0 last:pb-0' : ''}`}>
+                          <span className="min-w-0">
+                            {tag && <span className="block text-gray-400 text-[10px] uppercase tracking-widest font-semibold">{tag}</span>}
+                            <span className="block text-gray-900 font-heading font-semibold text-sm group-hover/item:text-gold transition-colors duration-300 break-all leading-snug">{text}</span>
+                          </span>
+                          {href && <MdArrowForward className="w-4 h-4 text-gold/30 shrink-0 group-hover/item:text-gold group-hover/item:translate-x-1 transition-all duration-300" />}
+                        </a>
+                      ))}
+                    </div>
                   </div>
-                  <MdArrowForward className="w-4 h-4 text-gold/30 shrink-0 group-hover:text-gold group-hover:translate-x-1 transition-all duration-300" />
-                </a>
+                </div>
               ))}
             </div>
 
@@ -331,18 +343,34 @@ export default function Contact() {
                     </div>
                     <span>{contact.address}</span>
                   </p>
-                  <p className="flex items-center gap-3">
-                    <div className="w-8 h-8 border border-gold/20 flex items-center justify-center text-gold shrink-0">
-                      <MdOutlinePhone className="w-4 h-4" />
+                  {phones.length > 0 && (
+                    <div className="flex items-start gap-3">
+                      <div className="w-8 h-8 border border-gold/20 flex items-center justify-center text-gold shrink-0">
+                        <MdOutlinePhone className="w-4 h-4" />
+                      </div>
+                      <div className="flex flex-col gap-0.5 pt-1.5">
+                        {phones.map(p => (
+                          <a key={p.value} href={telHref(p.value)} className="hover:text-gold">
+                            {p.value}{p.label && <span className="text-gray-400 text-xs"> · {p.label}</span>}
+                          </a>
+                        ))}
+                      </div>
                     </div>
-                    {contact.phone}
-                  </p>
-                  <p className="flex items-center gap-3">
-                    <div className="w-8 h-8 border border-gold/20 flex items-center justify-center text-gold shrink-0">
-                      <MdOutlineEmail className="w-4 h-4" />
+                  )}
+                  {emails.length > 0 && (
+                    <div className="flex items-start gap-3">
+                      <div className="w-8 h-8 border border-gold/20 flex items-center justify-center text-gold shrink-0">
+                        <MdOutlineEmail className="w-4 h-4" />
+                      </div>
+                      <div className="flex flex-col gap-0.5 pt-1.5 min-w-0">
+                        {emails.map(e => (
+                          <a key={e.value} href={mailHref(e.value)} className="hover:text-gold break-all">
+                            {e.value}{e.label && <span className="text-gray-400 text-xs"> · {e.label}</span>}
+                          </a>
+                        ))}
+                      </div>
                     </div>
-                    {contact.email}
-                  </p>
+                  )}
                   <p className="flex items-center gap-3">
                     <div className="w-8 h-8 border border-gold/20 flex items-center justify-center text-gold shrink-0">
                       <MdOutlineAccessTime className="w-4 h-4" />
@@ -442,7 +470,7 @@ export default function Contact() {
 
           <p className="text-center text-gray-400 text-sm mt-8">
             Still have questions?{' '}
-            <a href={`tel:${contact.phone.replace(/\s/g,'')}`} className="text-gold hover:text-gold/80 transition-colors duration-300">
+            <a href={telHref(primaryPhone)} className="text-gold hover:text-gold/80 transition-colors duration-300">
               Call us directly
             </a>
             {' '}or{' '}
@@ -476,7 +504,7 @@ export default function Contact() {
             Our advisors are available 7 days a week. Zero pressure, complete transparency, and expert guidance at every step.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <a href={`tel:${contact.phone.replace(/\s/g,'')}`} className="btn-gold">
+            <a href={telHref(primaryPhone)} className="btn-gold">
               Call Us Now
             </a>
             <a href="#enquiry-form" className="btn-outline-gold">

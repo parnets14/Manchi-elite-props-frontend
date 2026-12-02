@@ -1,6 +1,14 @@
 import { useMemo, useRef, useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { MdChevronLeft, MdChevronRight, MdOutlineLocationOn, MdOutlineArrowForward, MdOutlineHome } from 'react-icons/md';
+import ProjectImage from './ProjectImage';
+import { bhkSummary, statusLabel } from '../utils/projectUtils';
+
+// Unit types from configurations first, then the older free-text field
+const unitText = (p) => {
+  const t = bhkSummary(p.configs || []) || (p.bedrooms || '').trim();
+  return t.replace(/\bBH$/i, 'BHK'); // fix truncated "2, 3 & 4 BH"
+};
 
 const ZONES = [
   { label: 'All',              value: 'all'     },
@@ -88,8 +96,8 @@ export default function HotSellingProjects({ projects = [], limit = 10 }) {
           </div>
 
           {/* Zone tabs + View all */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-            <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-wrap">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-8">
+            <div className="flex-1 min-w-0 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-wrap">
               {ZONES.map(({ label, value }) => (
                 <button
                   key={value}
@@ -105,7 +113,7 @@ export default function HotSellingProjects({ projects = [], limit = 10 }) {
               ))}
             </div>
             <Link to="/projects"
-              className="shrink-0 self-start md:self-auto inline-flex items-center gap-2 border-2 border-gold text-gold font-heading font-bold tracking-widest uppercase px-6 py-2.5 text-sm rounded-full hover:bg-gold hover:text-white transition-all duration-300">
+              className="shrink-0 self-start lg:self-auto whitespace-nowrap inline-flex items-center gap-2 border-2 border-gold text-gold font-heading font-bold tracking-widest uppercase px-6 py-2.5 text-sm rounded-full hover:bg-gold hover:text-white transition-all duration-300">
               View All Projects
               <MdOutlineArrowForward className="w-4 h-4" />
             </Link>
@@ -150,15 +158,13 @@ export default function HotSellingProjects({ projects = [], limit = 10 }) {
                       <div className="relative z-0 h-full flex flex-col bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm transition-all duration-300 group-hover:shadow-xl group-hover:shadow-gold/15 group-hover:border-gold/50 group-hover:-translate-y-1">
                         {/* Image */}
                         <div className="relative h-52 overflow-hidden bg-gray-100">
-                          {p.img
-                            ? <img src={p.img} alt={p.name} loading="lazy"
-                                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
-                            : <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm">No Image</div>}
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+                          <ProjectImage src={p.img} alt={p.name} label="Image coming soon"
+                            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                          <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/45 to-transparent pointer-events-none" />
 
                           {p.status && (
                             <span className="absolute top-3 right-3 bg-white/95 text-gray-900 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded">
-                              {p.status}
+                              {statusLabel(p.status)}
                             </span>
                           )}
                           {z && (
@@ -170,17 +176,17 @@ export default function HotSellingProjects({ projects = [], limit = 10 }) {
 
                         {/* Body */}
                         <div className="flex-1 flex flex-col p-5">
-                          <h3 className="font-heading text-lg font-bold text-gray-900 leading-snug line-clamp-1 group-hover:text-gold transition-colors">
+                          <h3 title={p.name} className="font-heading text-lg font-bold text-gray-900 leading-snug line-clamp-2 min-h-[2.75rem] group-hover:text-gold transition-colors">
                             {p.name}
                           </h3>
                           <p className="flex items-center gap-1 text-gray-500 text-sm mt-1.5">
                             <MdOutlineLocationOn className="w-4 h-4 text-gold shrink-0" />
                             <span className="truncate">{p.location}</span>
                           </p>
-                          {p.bedrooms && (
+                          {unitText(p) && (
                             <p className="flex items-center gap-1 text-gray-500 text-sm mt-1">
                               <MdOutlineHome className="w-4 h-4 text-gold shrink-0" />
-                              <span className="truncate">{p.bedrooms}</span>
+                              <span className="truncate">{unitText(p)}</span>
                             </p>
                           )}
 

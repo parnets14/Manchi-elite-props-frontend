@@ -221,7 +221,7 @@ export default function AdminProjects() {
     setForm({
       ...EMPTY, ...p,
       highlightsText: (p.highlights || []).join(', '),
-      configs: (p.configs || []).map(({ bhk = '', price = '', size = '' }) => ({ bhk, price, size })),
+      configs: (p.configs || []).map(({ bhk = '', price = '', size = '', bathrooms = '', balconies = '', img = '' }) => ({ bhk, price, size, bathrooms, balconies, img })),
       whyText:       (p.whyConsider || []).join('\n'),
       amenitiesText: (p.amenities || []).join(', '),
       nearbyText:    (p.nearby || []).map(n => (n.distance ? `${n.place} - ${n.distance}` : n.place)).join('\n'),
@@ -233,7 +233,7 @@ export default function AdminProjects() {
 
   const setConfig = (i, k, v) =>
     setForm(f => ({ ...f, configs: f.configs.map((c, idx) => (idx === i ? { ...c, [k]: v } : c)) }));
-  const addConfig    = () => setForm(f => ({ ...f, configs: [...f.configs, { bhk: '', price: '', size: '' }] }));
+  const addConfig    = () => setForm(f => ({ ...f, configs: [...f.configs, { bhk: '', price: '', size: '', bathrooms: '', balconies: '', img: '' }] }));
   const removeConfig = (i) => setForm(f => ({ ...f, configs: f.configs.filter((_, idx) => idx !== i) }));
 
   const handleImageUpload = async (file) => {
@@ -284,10 +284,10 @@ export default function AdminProjects() {
           const m = l.match(/^(.*?)\s+[-–:]\s+(.*)$/);
           return m ? { place: m[1].trim(), distance: m[2].trim() } : { place: l, distance: '' };
         }),
-        floorPlans:  (form.floorPlans || []).filter(fp => fp.img),
+        floorPlans:  [], // replaced by per-configuration floor plan images
         category:   CAT_MAP[form.type] || 'apartment',
         highlights: (highlightsText || '').split(',').map(s => s.trim()).filter(Boolean),
-        configs:    (form.configs || []).filter(c => c.bhk.trim() || c.price.trim() || c.size.trim()),
+        configs:    (form.configs || []).filter(c => c.bhk.trim() || c.price.trim() || c.size.trim() || c.img),
       };
       if (editItem) await updateProject({ ...data, id: editItem });
       else await addProject(data);
@@ -545,17 +545,41 @@ export default function AdminProjects() {
                 <Field label="Available Configurations">
                   <div className="space-y-2">
                     {form.configs.map((c, i) => (
-                      <div key={i} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2">
-                        <input type="text" placeholder="2 BHK" value={c.bhk}
-                          onChange={e => setConfig(i, 'bhk', e.target.value)} className={inp} />
-                        <input type="text" placeholder="₹1.79 Cr" value={c.price}
-                          onChange={e => setConfig(i, 'price', e.target.value)} className={inp} />
-                        <input type="text" placeholder="1220 Sq.Ft" value={c.size}
-                          onChange={e => setConfig(i, 'size', e.target.value)} className={inp} />
-                        <button type="button" onClick={() => removeConfig(i)} title="Remove"
-                          className="w-10 flex items-center justify-center border border-gray-300 text-gray-400 hover:text-red-500 hover:border-red-300">
-                          <MdClose />
-                        </button>
+                      <div key={i} className="flex gap-3 border border-gray-200 bg-gray-50/60 p-3">
+                        {/* Floor plan image */}
+                        <label className="relative w-20 h-20 shrink-0 border border-dashed border-gray-300 bg-white flex flex-col items-center justify-center text-gray-400 hover:border-[#c9a84c] hover:text-[#c9a84c] cursor-pointer overflow-hidden text-[10px] text-center">
+                          {c.img
+                            ? <img src={c.img} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                            : <>{mediaBusy === `cfg${i}` ? <AiOutlineLoading3Quarters className="animate-spin text-lg" /> : <MdImage className="text-xl" />}Floor plan</>}
+                          <input type="file" accept="image/*" className="hidden"
+                            onChange={e => { const files = e.target.files; uploadMany(files, `cfg${i}`, url => setConfig(i, 'img', url)); e.target.value = ''; }} />
+                        </label>
+                        <div className="flex-1 min-w-0 space-y-2">
+                          <div className="grid grid-cols-3 gap-2">
+                            <input type="text" placeholder="1 BHK Apartment" value={c.bhk}
+                              onChange={e => setConfig(i, 'bhk', e.target.value)} className={inp} />
+                            <input type="text" placeholder="₹1.07 Cr" value={c.price}
+                              onChange={e => setConfig(i, 'price', e.target.value)} className={inp} />
+                            <input type="text" placeholder="692 sq. ft." value={c.size}
+                              onChange={e => setConfig(i, 'size', e.target.value)} className={inp} />
+                          </div>
+                          <div className="grid grid-cols-3 gap-2">
+                            <input type="text" placeholder="Bathrooms (e.g. 1)" value={c.bathrooms}
+                              onChange={e => setConfig(i, 'bathrooms', e.target.value)} className={inp} />
+                            <input type="text" placeholder="Balconies (e.g. 1)" value={c.balconies}
+                              onChange={e => setConfig(i, 'balconies', e.target.value)} className={inp} />
+                            <div className="flex gap-2">
+                              {c.img && (
+                                <button type="button" onClick={() => setConfig(i, 'img', '')}
+                                  className="flex-1 border border-gray-300 text-gray-400 text-[10px] font-bold uppercase hover:text-red-500">Remove image</button>
+                              )}
+                              <button type="button" onClick={() => removeConfig(i)} title="Remove configuration"
+                                className="w-10 ml-auto flex items-center justify-center border border-gray-300 text-gray-400 hover:text-red-500 hover:border-red-300">
+                                <MdClose />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     ))}
                     <button type="button" onClick={addConfig}
@@ -621,30 +645,6 @@ export default function AdminProjects() {
                       Add photos
                       <input type="file" accept="image/*" multiple className="hidden"
                         onChange={e => { const files = e.target.files; uploadMany(files, 'gallery', url => setForm(f => ({ ...f, gallery: [...f.gallery, url] }))); e.target.value = ''; }} />
-                    </label>
-                  </div>
-                </Field>
-
-                {/* Floor plans */}
-                <Field label={`Floor Plans (${form.floorPlans.length})`}>
-                  <div className="space-y-2">
-                    {form.floorPlans.map((fp, i) => (
-                      <div key={fp.img + i} className="flex items-center gap-2">
-                        <img src={fp.img} alt="" className="w-14 h-10 object-cover border border-gray-200 shrink-0" />
-                        <input type="text" placeholder="e.g. 3 BHK - 1650 Sq.Ft" value={fp.title}
-                          onChange={e => sf('floorPlans', form.floorPlans.map((x, idx) => (idx === i ? { ...x, title: e.target.value } : x)))}
-                          className={inp} />
-                        <button type="button" onClick={() => sf('floorPlans', form.floorPlans.filter((_, idx) => idx !== i))}
-                          className="w-10 h-10 shrink-0 flex items-center justify-center border border-gray-300 text-gray-400 hover:text-red-500">
-                          <MdClose />
-                        </button>
-                      </div>
-                    ))}
-                    <label className="inline-flex items-center gap-1 text-[#c9a84c] text-xs font-bold tracking-widest uppercase hover:underline cursor-pointer">
-                      {mediaBusy === 'floor' ? <AiOutlineLoading3Quarters className="animate-spin" /> : <MdAdd className="text-base" />}
-                      Add Floor Plan Images
-                      <input type="file" accept="image/*" multiple className="hidden"
-                        onChange={e => { const files = e.target.files; uploadMany(files, 'floor', url => setForm(f => ({ ...f, floorPlans: [...f.floorPlans, { title: '', img: url }] }))); e.target.value = ''; }} />
                     </label>
                   </div>
                 </Field>

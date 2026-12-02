@@ -7,6 +7,7 @@ import {
 } from 'react-icons/md';
 import { FaWhatsapp } from 'react-icons/fa';
 import { ConstructionIcon, UnitsIcon, AreaIcon } from './FactIcons';
+import ProjectImage from './ProjectImage';
 import { parsePrice, formatLakhs, statusLabel, digitsOnly, mapUrl, whatsappUrl } from '../utils/projectUtils';
 
 // ── Shortlist (saved in the browser) ─────────────────────────────────────────
@@ -73,7 +74,7 @@ export default function ProjectListCard({ p, whatsapp, onCallBack, onBrochure, o
           {photos.length ? (
             <div className="absolute inset-0 flex transition-transform duration-500 ease-out" style={{ transform: `translateX(-${slide * 100}%)` }}>
               {photos.map((src, i) => (
-                <img key={src + i} src={src} alt={`${p.name} ${i + 1}`} loading="lazy" className="w-full h-full object-cover shrink-0" />
+                <ProjectImage key={src + i} src={src} alt={`${p.name} ${i + 1}`} label="Image coming soon" className="w-full h-full object-cover shrink-0" />
               ))}
             </div>
           ) : <div className="absolute inset-0 flex items-center justify-center text-gray-400 text-sm">No Image</div>}

@@ -19,6 +19,17 @@ export function formatLakhs(l) {
   return `₹${+l.toFixed(2)} Lac`;
 }
 
+// [{bhk:'1 BHK Apartment'},{bhk:'2 BHK'},{bhk:'2 BHK'}] → "1, 2 BHK"
+// Falls back to the raw names when they have no numbers (e.g. "Office Suite")
+export function bhkSummary(configs = []) {
+  const names = configs.map(c => (c.bhk || '').trim()).filter(Boolean);
+  if (!names.length) return '';
+  const nums = [...new Set(names.map(n => n.match(/(\d+(?:\.\d+)?)\s*bhk/i)?.[1]).filter(Boolean))]
+    .sort((a, b) => parseFloat(a) - parseFloat(b));
+  if (nums.length) return `${nums.join(', ')} BHK`;
+  return [...new Set(names)].join(', ');
+}
+
 // "Whitefield Road, Bangalore" → "Whitefield Road"
 export const localityOf = (location = '') => location.split(',')[0].trim();
 

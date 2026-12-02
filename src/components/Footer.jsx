@@ -1,7 +1,8 @@
-﻿import { Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import logo from '../assets/logo.png';
 import { useData } from '../admin/context/DataContext';
 import { MdOutlineLocationOn, MdOutlinePhone, MdOutlineEmail } from 'react-icons/md';
+import { getPhones, getEmails, telHref, mailHref } from '../utils/contactUtils';
 import { FaFacebookF, FaInstagram, FaWhatsapp, FaYoutube } from 'react-icons/fa';
 
 const quickLinks = [
@@ -42,8 +43,9 @@ const socials = [
 export default function Footer() {
   const { settings, contact } = useData();
 
-  const phone   = contact?.phone   || settings?.phone   || '+91 98765 43210';
-  const email   = contact?.email   || settings?.email   || 'info@manchieliteprops.com';
+  const src = contact || settings || {};
+  const phones = getPhones(src).length ? getPhones(src) : [{ value: '+91 98765 43210' }];
+  const emails = getEmails(src).length ? getEmails(src) : [{ value: 'info@manchieliteprops.com' }];
   const address = contact?.address || settings?.address || 'Bangalore, Karnataka, India';
 
   return (
@@ -147,23 +149,31 @@ export default function Footer() {
               </div>
               <span className="text-white/55 text-sm leading-relaxed">{address}</span>
             </li>
-            <li className="flex items-center gap-3">
+            <li className="flex items-start gap-3">
               <div className="w-7 h-7 border border-gold/25 flex items-center justify-center text-gold shrink-0">
                 <MdOutlinePhone className="w-3.5 h-3.5" />
               </div>
-              <a href={`tel:${phone.replace(/\s/g,'')}`}
-                className="text-white/55 hover:text-gold text-sm transition-colors duration-300">
-                {phone}
-              </a>
+              <div className="flex flex-col gap-1 pt-1">
+                {phones.map(p => (
+                  <a key={p.value} href={telHref(p.value)}
+                    className="text-white/55 hover:text-gold text-sm transition-colors duration-300">
+                    {p.value}
+                  </a>
+                ))}
+              </div>
             </li>
-            <li className="flex items-center gap-3">
+            <li className="flex items-start gap-3">
               <div className="w-7 h-7 border border-gold/25 flex items-center justify-center text-gold shrink-0">
                 <MdOutlineEmail className="w-3.5 h-3.5" />
               </div>
-              <a href={`mailto:${email}`}
-                className="text-white/55 hover:text-gold text-sm transition-colors duration-300 break-all">
-                {email}
-              </a>
+              <div className="flex flex-col gap-1 pt-1 min-w-0">
+                {emails.map(e => (
+                  <a key={e.value} href={mailHref(e.value)}
+                    className="text-white/55 hover:text-gold text-sm transition-colors duration-300 break-all">
+                    {e.value}
+                  </a>
+                ))}
+              </div>
             </li>
           </ul>
         </div>

@@ -1,0 +1,45 @@
+import {
+  MdOutlineCheckCircle, MdOutlineMonetizationOn, MdOutlineHome, MdOutlineGroups,
+  MdOutlineBarChart, MdFavoriteBorder, MdOutlineVerifiedUser, MdOutlineBolt,
+  MdOutlineAccessTime, MdAccountBalance, MdBusiness, MdAssignment, MdVerified,
+  MdStar, MdDiamond, MdOutlineLocationOn, MdOutlineHandshake, MdOutlineEmojiEvents,
+  MdOutlineSupportAgent, MdOutlineGavel, MdOutlineApartment, MdOutlinePublic,
+  MdOutlineKitchen, MdOutlineBathtub, MdOutlineBed, MdOutlineChildCare, MdOutlineTableRestaurant,
+  MdOutlineTempleHindu, MdOutlineDoorSliding, MdOutlineWeekend,
+} from 'react-icons/md';
+
+// Key stored in the database → icon component + label shown in the admin picker
+export const ABOUT_ICONS = {
+  check:     { label: 'Check',       Icon: MdOutlineCheckCircle },
+  verified:  { label: 'Verified',    Icon: MdVerified },
+  shield:    { label: 'Shield',      Icon: MdOutlineVerifiedUser },
+  money:     { label: 'Money',       Icon: MdOutlineMonetizationOn },
+  home:      { label: 'Home',        Icon: MdOutlineHome },
+  building:  { label: 'Building',    Icon: MdOutlineApartment },
+  groups:    { label: 'People',      Icon: MdOutlineGroups },
+  support:   { label: 'Support',     Icon: MdOutlineSupportAgent },
+  handshake: { label: 'Handshake',   Icon: MdOutlineHandshake },
+  chart:     { label: 'Chart',       Icon: MdOutlineBarChart },
+  heart:     { label: 'Heart',       Icon: MdFavoriteBorder },
+  bolt:      { label: 'Bolt',        Icon: MdOutlineBolt },
+  clock:     { label: 'Clock',       Icon: MdOutlineAccessTime },
+  location:  { label: 'Location',    Icon: MdOutlineLocationOn },
+  globe:     { label: 'Globe',       Icon: MdOutlinePublic },
+  legal:     { label: 'Legal',       Icon: MdOutlineGavel },
+  award:     { label: 'Award',       Icon: MdOutlineEmojiEvents },
+  bank:      { label: 'Bank',        Icon: MdAccountBalance },
+  business:  { label: 'Business',    Icon: MdBusiness },
+  document:  { label: 'Document',    Icon: MdAssignment },
+  star:      { label: 'Star',        Icon: MdStar },
+  diamond:   { label: 'Diamond',     Icon: MdDiamond },
+  kitchen:   { label: 'Kitchen',     Icon: MdOutlineKitchen },
+  bath:      { label: 'Bathroom',    Icon: MdOutlineBathtub },
+  bed:       { label: 'Bed',         Icon: MdOutlineBed },
+  kids:      { label: 'Kids',        Icon: MdOutlineChildCare },
+  dining:    { label: 'Dining',      Icon: MdOutlineTableRestaurant },
+  mandir:    { label: 'Mandir',      Icon: MdOutlineTempleHindu },
+  wardrobe:  { label: 'Wardrobe',    Icon: MdOutlineDoorSliding },
+  sofa:      { label: 'Sofa',        Icon: MdOutlineWeekend },
+};
+
+export const getAboutIcon = (key) => (ABOUT_ICONS[key] || ABOUT_ICONS.verified).Icon;

@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-// All requests go through Vite's proxy in dev → http://localhost:5000
+// All requests go through Vite's proxy in dev → https://manchi-elite-props-backend.onrender.com
 const api = axios.create({
   baseURL: '/api',
   headers: { 'Content-Type': 'application/json' },

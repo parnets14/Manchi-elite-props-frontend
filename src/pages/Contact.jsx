@@ -1,15 +1,21 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useData } from '../admin/context/DataContext';
 import { enquiriesAPI } from '../services/api';
-import { getPhones, getEmails, telHref, mailHref } from '../utils/contactUtils';
-import { MdOutlinePhone, MdOutlineEmail, MdOutlinePlace, MdArrowForward, MdOutlineCheckCircle, MdErrorOutline, MdOutlineSend, MdOutlineLock, MdOutlineAccessTime, MdOutlineMap, MdOutlineOpenInNew, MdAdd } from 'react-icons/md';
+import { getPhones, getEmails, telHref, mailHref, getMapEmbedSrc, getMapLink } from '../utils/contactUtils';
+import { MdOutlinePhone, MdOutlineEmail, MdOutlinePlace, MdArrowForward, MdOutlineCheckCircle, MdErrorOutline, MdOutlineSend, MdOutlineLock, MdOutlineAccessTime, MdOutlineMap, MdAdd } from 'react-icons/md';
 import { FaWhatsapp } from 'react-icons/fa';
 import { AiOutlineLoading3Quarters } from 'react-icons/ai';
 
 export default function Contact() {
   const { contact } = useData();
 
+  // Shared look for the contact cards and the enquiry form
+  const shell = 'bg-white rounded-2xl border border-gray-100 shadow-[0_2px_14px_rgba(0,0,0,0.06)] overflow-hidden';
+  const iconBadge = 'w-11 h-11 rounded-full bg-gold-gradient text-white flex items-center justify-center shadow-md shadow-gold/25 shrink-0';
+
+  const mapSrc = getMapEmbedSrc(contact);
+  const mapLink = getMapLink(contact);
   const phones = getPhones(contact);
   const emails = getEmails(contact);
   const primaryPhone = phones[0]?.value || '';
@@ -17,23 +23,29 @@ export default function Contact() {
   // Each card can hold several entries (e.g. 2 phone numbers, 3 emails)
   const contactDetails = [
     {
-      icon: <MdOutlinePhone className="w-5 h-5" />,
+      Icon: MdOutlinePhone,
       label: 'Call Us',
+      sub: contact.hours || 'Talk to our property advisors',
       items: phones.map(p => ({ text: p.value, tag: p.label, href: telHref(p.value) })),
     },
     {
-      icon: <MdOutlineEmail className="w-5 h-5" />,
+      Icon: MdOutlineEmail,
       label: 'Email Us',
+      sub: 'We reply within 24 hours',
       items: emails.map(e => ({ text: e.value, tag: e.label, href: mailHref(e.value) })),
     },
     {
-      icon: <MdOutlinePlace className="w-5 h-5" />,
+      Icon: MdOutlinePlace,
       label: 'Visit Us',
-      items: contact.address ? [{ text: contact.address, href: contact.directions || '' }] : [],
+      sub: contact.branch || 'Our office',
+      items: contact.address ? [{ text: contact.address, href: mapLink, multiline: true }] : [],
     },
   ].filter(d => d.items.length);
 
-  const [form, setForm] = useState({ name: '', email: '', phone: '', city: '', type: '', budget: '', message: '' });
+  const [searchParams] = useSearchParams();
+  const interestedIn = (searchParams.get('project') || '').slice(0, 120);
+  const unitWanted = (searchParams.get('unit') || '').slice(0, 80);
+  const [form, setForm] = useState({ name: '', email: '', phone: '', city: '', type: '', budget: '', message: interestedIn ? `I am interested in ${unitWanted ? `the ${unitWanted} at ` : ''}${interestedIn}. Please share the details.` : '' });
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -106,31 +118,40 @@ export default function Contact() {
             </div>
 
             {/* Contact Cards */}
-            <div className="space-y-3">
-              {contactDetails.map(({ icon, label, items }) => (
-                <div
-                  key={label}
-                  className="flex items-start gap-4 bg-white border border-gray-100 shadow-sm px-4 py-4 hover:border-gold/50 hover:shadow-md transition-all duration-300 group"
-                >
-                  <div className="w-11 h-11 border border-gold/30 flex items-center justify-center text-gold group-hover:bg-gold group-hover:text-white transition-all duration-300 shrink-0">
-                    {icon}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-gold text-xs tracking-[0.2em] uppercase font-semibold mb-1">{label}</p>
-                    <div className={items.length > 1 ? 'divide-y divide-gray-100' : ''}>
-                      {items.map(({ text, tag, href }) => (
-                        <a key={text} href={href || undefined}
-                          target={href?.startsWith('http') ? '_blank' : undefined}
-                          rel="noopener noreferrer"
-                          className={`flex items-center justify-between gap-3 group/item ${items.length > 1 ? 'py-1.5 first:pt-0 last:pb-0' : ''}`}>
-                          <span className="min-w-0">
-                            {tag && <span className="block text-gray-400 text-[10px] uppercase tracking-widest font-semibold">{tag}</span>}
-                            <span className="block text-gray-900 font-heading font-semibold text-sm group-hover/item:text-gold transition-colors duration-300 break-all leading-snug">{text}</span>
-                          </span>
-                          {href && <MdArrowForward className="w-4 h-4 text-gold/30 shrink-0 group-hover/item:text-gold group-hover/item:translate-x-1 transition-all duration-300" />}
-                        </a>
-                      ))}
+            <div className="space-y-4">
+              {contactDetails.map(({ Icon, label, sub, items }) => (
+                <div key={label} className={`${shell} hover:shadow-[0_6px_24px_rgba(0,0,0,0.09)] transition-shadow duration-300`}>
+                  <div className="h-1 bg-gold-gradient" />
+                  <div className="p-6">
+                  {/* Header */}
+                  <div className="flex items-center gap-3.5 mb-5">
+                    <div className={iconBadge}>
+                      <Icon className="w-5 h-5" />
                     </div>
+                    <div className="min-w-0">
+                      <p className="font-heading font-bold text-gray-900 text-lg leading-tight">{label}</p>
+                      <p className="text-gray-400 text-xs mt-0.5 truncate">{sub}</p>
+                    </div>
+                  </div>
+
+                  {/* Entries: one row each, with its own icon */}
+                  <div className="space-y-2">
+                    {items.map(({ text, tag, href, multiline }) => (
+                      <a key={text} href={href || undefined}
+                        target={href?.startsWith('http') ? '_blank' : undefined}
+                        rel="noopener noreferrer"
+                        className={`flex ${multiline ? 'items-start' : 'items-center'} gap-3 rounded-lg bg-[#faf8f3] border border-transparent px-3.5 py-2.5 hover:border-gold/40 hover:bg-gold/5 transition-all duration-200 group`}>
+                        <Icon className={`w-4 h-4 text-gold shrink-0 ${multiline ? 'mt-1' : ''}`} />
+                        <span className={`flex-1 min-w-0 font-body text-[15px] text-gray-800 group-hover:text-gray-900 ${multiline ? 'leading-relaxed' : 'truncate'}`}>
+                          {text}
+                        </span>
+                        {tag && (
+                          <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-gold bg-white border border-gold/30 rounded-full px-2 py-0.5">{tag}</span>
+                        )}
+                        {href && <MdArrowForward className={`w-4 h-4 text-gray-300 shrink-0 group-hover:text-gold group-hover:translate-x-0.5 transition-all ${multiline ? 'mt-1' : ''}`} />}
+                      </a>
+                    ))}
+                  </div>
                   </div>
                 </div>
               ))}
@@ -141,24 +162,24 @@ export default function Contact() {
               href={`https://wa.me/${contact.whatsapp.replace(/\D/g,'')}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-4 bg-white border border-green-700/30 px-4 py-4 hover:border-green-500 transition-all duration-300 group shadow-sm"
+              className={`${shell} flex items-center gap-3.5 p-5 border-green-200 hover:border-green-400 hover:shadow-[0_6px_24px_rgba(0,0,0,0.09)] transition-all duration-300 group`}
             >
-              <div className="w-11 h-11 border border-green-700/30 flex items-center justify-center text-green-500 group-hover:bg-green-600 group-hover:text-white group-hover:border-green-600 transition-all duration-300 shrink-0">
+              <div className="w-11 h-11 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-md shadow-green-500/25 shrink-0">
                 <FaWhatsapp className="w-6 h-6" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-gray-900 font-heading font-bold text-sm">Chat on WhatsApp</p>
+                <p className="text-gray-900 font-heading font-bold text-lg leading-tight">Chat on WhatsApp</p>
                 <p className="text-gray-400 text-xs mt-0.5">Instant response from our team</p>
               </div>
-              <MdArrowForward className="w-4 h-4 text-green-500/50 shrink-0 group-hover:text-green-400 group-hover:translate-x-1 transition-all duration-300" />
+              <MdArrowForward className="w-4 h-4 text-green-500/60 shrink-0 group-hover:text-green-500 group-hover:translate-x-1 transition-all duration-300" />
             </a>
           </div>
 
           {/* Right: Form */}
-          <div className="lg:col-span-3">
-            <div className="bg-white border border-gray-100 shadow-sm relative overflow-hidden">
-              <div className="h-0.5 w-full bg-gold-gradient" />
-              <div className="p-5 sm:p-8 md:p-10">
+          <div className="lg:col-span-3 lg:sticky lg:top-28 lg:self-start">
+            <div className={shell}>
+              <div className="h-1 w-full bg-gold-gradient" />
+              <div className="p-6 sm:p-8">
                 {submitted ? (
                   <div className="text-center py-16">
                     <div className="w-20 h-20 border border-gold/30 flex items-center justify-center text-gold mx-auto mb-6">
@@ -196,7 +217,7 @@ export default function Contact() {
                             id="name" name="name" type="text" required
                             value={form.name} onChange={handleChange}
                             placeholder="Your full name"
-                            className="w-full bg-white border border-gray-200 text-gray-900 placeholder-gray-400 focus:border-gold px-4 py-3 outline-none transition-colors duration-300 text-sm"
+                            className="w-full bg-[#faf8f3] border border-gray-200 rounded-lg text-gray-900 placeholder-gray-400 focus:border-gold focus:bg-white px-4 py-3 outline-none transition-colors duration-300 text-sm"
                           />
                         </div>
                         <div>
@@ -207,7 +228,7 @@ export default function Contact() {
                             id="phone" name="phone" type="tel" required
                             value={form.phone} onChange={handleChange}
                             placeholder="+91 XXXXX XXXXX"
-                            className="w-full bg-white border border-gray-200 text-gray-900 placeholder-gray-400 focus:border-gold px-4 py-3 outline-none transition-colors duration-300 text-sm"
+                            className="w-full bg-[#faf8f3] border border-gray-200 rounded-lg text-gray-900 placeholder-gray-400 focus:border-gold focus:bg-white px-4 py-3 outline-none transition-colors duration-300 text-sm"
                           />
                         </div>
                       </div>
@@ -218,7 +239,7 @@ export default function Contact() {
                             id="email" name="email" type="email"
                             value={form.email} onChange={handleChange}
                             placeholder="your@email.com"
-                            className="w-full bg-white border border-gray-200 text-gray-900 placeholder-gray-400 focus:border-gold px-4 py-3 outline-none transition-colors duration-300 text-sm"
+                            className="w-full bg-[#faf8f3] border border-gray-200 rounded-lg text-gray-900 placeholder-gray-400 focus:border-gold focus:bg-white px-4 py-3 outline-none transition-colors duration-300 text-sm"
                           />
                         </div>
                         <div>
@@ -226,7 +247,7 @@ export default function Contact() {
                           <select
                             id="city" name="city"
                             value={form.city} onChange={handleChange}
-                            className="w-full bg-white border border-gray-200 text-gray-900 focus:border-gold px-4 py-3 outline-none transition-colors duration-300 text-sm"
+                            className="w-full bg-[#faf8f3] border border-gray-200 rounded-lg text-gray-900 focus:border-gold focus:bg-white px-4 py-3 outline-none transition-colors duration-300 text-sm"
                           >
                             <option value="">Select city...</option>
                             <option value="bangalore">Bangalore</option>
@@ -241,7 +262,7 @@ export default function Contact() {
                           <select
                             id="type" name="type"
                             value={form.type} onChange={handleChange}
-                            className="w-full bg-white border border-gray-200 text-gray-900 focus:border-gold px-4 py-3 outline-none transition-colors duration-300 text-sm"
+                            className="w-full bg-[#faf8f3] border border-gray-200 rounded-lg text-gray-900 focus:border-gold focus:bg-white px-4 py-3 outline-none transition-colors duration-300 text-sm"
                           >
                             <option value="">Select type...</option>
                             <option value="apartment">Apartment / Flat</option>
@@ -256,7 +277,7 @@ export default function Contact() {
                           <select
                             id="budget" name="budget"
                             value={form.budget} onChange={handleChange}
-                            className="w-full bg-white border border-gray-200 text-gray-900 focus:border-gold px-4 py-3 outline-none transition-colors duration-300 text-sm"
+                            className="w-full bg-[#faf8f3] border border-gray-200 rounded-lg text-gray-900 focus:border-gold focus:bg-white px-4 py-3 outline-none transition-colors duration-300 text-sm"
                           >
                             <option value="">Select budget...</option>
                             <option value="50l">Up to ₹50 Lakhs</option>
@@ -273,7 +294,7 @@ export default function Contact() {
                           id="message" name="message" rows={4}
                           value={form.message} onChange={handleChange}
                           placeholder="Tell us about your requirements, timeline, preferred locations..."
-                          className="w-full bg-white border border-gray-200 text-gray-900 placeholder-gray-400 focus:border-gold px-4 py-3 outline-none transition-colors duration-300 text-sm resize-none"
+                          className="w-full bg-[#faf8f3] border border-gray-200 rounded-lg text-gray-900 placeholder-gray-400 focus:border-gold focus:bg-white px-4 py-3 outline-none transition-colors duration-300 text-sm resize-none"
                         />
                       </div>
                       {submitError && (
@@ -283,7 +304,7 @@ export default function Contact() {
                         </div>
                       )}
                       <button type="submit" disabled={submitting}
-                        className="btn-gold w-full text-center py-4 flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed">
+                        className="btn-gold w-full text-center py-4 rounded-lg flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed">
                         {submitting ? (
                           <>
                             <AiOutlineLoading3Quarters className="w-4 h-4 animate-spin" />
@@ -327,7 +348,7 @@ export default function Contact() {
           <div className="grid lg:grid-cols-5 gap-8">
             {/* Office Details Card */}
             <div className="lg:col-span-2">
-              <div className="bg-white border border-gray-100 shadow-sm p-8 h-full">
+              <div className={`${shell} p-8 h-full`}>
                 <div className="mb-5">
                   <span className="text-xs font-bold tracking-widest uppercase px-3 py-1 border bg-gold/10 text-gold border-gold/30">
                     {contact.city}
@@ -380,7 +401,7 @@ export default function Contact() {
                 </div>
 
                 <a
-                  href={contact.directions}
+                  href={mapLink}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-gold flex items-center gap-2 justify-center py-3 px-6"
@@ -392,34 +413,24 @@ export default function Contact() {
             </div>
 
             {/* Map */}
-            <div className="lg:col-span-3 border border-gold/20 overflow-hidden shadow-sm">
-              <div className="bg-[#f9f7f4] px-5 py-3 flex items-center justify-between border-b border-gold/10">
-                <div className="flex items-center gap-2">
-                  <MdOutlinePlace className="w-4 h-4 text-gold" />
-                  <span className="text-gray-900 font-heading font-semibold text-sm">{contact.branch}</span>
-                  <span className="text-gray-400 text-xs">— {contact.city}</span>
-                </div>
-                <a
-                  href={contact.directions}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-gold text-xs tracking-widest uppercase hover:text-gold/70 transition-colors duration-300 flex items-center gap-1"
-                >
-                  <MdOutlineOpenInNew className="w-3.5 h-3.5" />
-                  Open in Maps
-                </a>
-              </div>
-              <div className="h-[420px]">
-                <iframe
-                  title="MEP Office"
-                  src={contact.mapEmbed}
-                  width="100%"
-                  height="100%"
-                  style={{ border: 0, filter: 'grayscale(25%) contrast(1.1) brightness(0.85)' }}
-                  allowFullScreen=""
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                />
+            <div className={`lg:col-span-3 ${shell} flex flex-col`}>
+              <div className="relative flex-1 min-h-[360px] lg:min-h-[420px] bg-gray-100">
+                {mapSrc ? (
+                  <iframe
+                    title="MEP Office"
+                    src={mapSrc}
+                    className="absolute inset-0 w-full h-full"
+                    style={{ border: 0 }}
+                    allowFullScreen
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                  />
+                ) : (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-gray-400 text-sm">
+                    <MdOutlineMap className="w-10 h-10 text-gold/50" />
+                    Map not available
+                  </div>
+                )}
               </div>
             </div>
           </div>

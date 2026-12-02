@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import logo from '../assets/logo.png';
+import logo from '../assets/logo-trim.png';
 import { MdOutlineClose, MdOutlineArrowForward, MdOutlinePhone } from 'react-icons/md';
 
 const navLinks = [
@@ -52,8 +52,8 @@ export default function Navbar() {
             <img
               src={logo}
               alt="Manchi Elite Props"
-              className="h-28 w-auto object-contain transition-transform duration-300 group-hover:scale-105"
-              style={{ mixBlendMode: 'screen' }}
+              className="h-24 w-auto object-contain transition-all duration-300 group-hover:scale-105"
+              style={{ filter: 'brightness(1.35) saturate(1.3) contrast(1.05) drop-shadow(0 0 10px rgba(240,192,64,0.35))' }}
             />
           </Link>
 
@@ -122,7 +122,7 @@ export default function Navbar() {
         <div className="flex flex-col h-full px-8 pt-20 pb-10">
           {/* Logo */}
           <div className="pb-8 mb-4 border-b border-white/10">
-            <img src={logo} alt="MEP" className="h-12 w-auto" style={{ mixBlendMode: 'screen' }} />
+            <img src={logo} alt="MEP" className="h-14 w-auto" style={{ filter: 'brightness(1.35) saturate(1.3) contrast(1.05)' }} />
           </div>
 
           {/* Links */}

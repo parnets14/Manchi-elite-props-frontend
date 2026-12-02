@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { MdOutlineBathtub, MdOutlineBalcony, MdOutlineSquareFoot } from 'react-icons/md';
 import { bhkSummary } from '../utils/projectUtils';
+import ProjectImage from './ProjectImage';
 
 // "1 BHK Apartment" → "1 BHK", "Retail Shop" → "Retail Shop"
 const groupOf = (name = '') => {
@@ -88,7 +89,7 @@ export default function FloorPlansPricing({ project, onEnquire, onViewPlan }) {
               <button type="button" disabled={!plan} onClick={() => plan && onViewPlan(plan, c.bhk)}
                 className="w-full sm:w-44 h-40 shrink-0 rounded-xl border border-gray-200 bg-[#f7f7f7] overflow-hidden flex items-center justify-center disabled:cursor-default">
                 {plan
-                  ? <img src={plan} alt={`${c.bhk} floor plan`} loading="lazy" className="w-full h-full object-contain hover:scale-105 transition-transform duration-500" />
+                  ? <ProjectImage src={plan} alt={`${c.bhk} floor plan`} className="w-full h-full object-contain hover:scale-105 transition-transform duration-500" />
                   : <MdOutlineSquareFoot className="w-14 h-14 text-gray-300" />}
               </button>
 

@@ -17,6 +17,48 @@ export function getEmails(c = {}) {
   return list.length ? list : (c.email ? [{ label: '', value: c.email }] : []);
 }
 
+/**
+ * Turn whatever the admin pasted into a URL Google lets us show in an iframe.
+ * Accepts: an <iframe ...> snippet, a /maps/embed link, a normal Google Maps
+ * link (place / @lat,lng / ?q=), or just an address. Falls back to the address.
+ */
+export function getMapEmbedSrc(c = {}) {
+  const raw = (c.mapEmbed || c.directions || '').trim();
+  const fromTag = raw.match(/src=["']([^"']+)["']/i)?.[1];   // pasted <iframe> code
+  const url = (fromTag || raw).replace(/&amp;/g, '&');
+
+  if (/google\.[^/]+\/maps\/embed/i.test(url)) return url;   // already embeddable
+  if (/output=embed/i.test(url)) return url;
+
+  const embed = (q) => `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=16&output=embed`;
+
+  // Exact pin from the data part of a share link: !3d<lat>!4d<lng>
+  const pin = url.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  if (pin) return embed(`${pin[1]},${pin[2]}`);
+
+  // Map centre: @<lat>,<lng>
+  const at = url.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+  if (at) return embed(`${at[1]},${at[2]}`);
+
+  // ?q= / ?query= in a search link
+  const q = url.match(/[?&](?:q|query)=([^&]+)/);
+  if (q) return embed(decodeURIComponent(q[1].replace(/\+/g, ' ')));
+
+  // Nothing usable pasted: search by address
+  const address = (c.address || '').trim();
+  return address ? embed(address) : '';
+}
+
+/** One link for "Get Directions" / "Open in Maps": the saved Maps link, else an address search. */
+export function getMapLink(c = {}) {
+  const raw = (c.mapEmbed || c.directions || '').trim();
+  const fromTag = raw.match(/src=["']([^"']+)["']/i)?.[1];
+  const url = (fromTag || raw).replace(/&amp;/g, '&');
+  if (/^https?:\/\//i.test(url)) return url;
+  const address = (c.address || '').trim();
+  return address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : '';
+}
+
 export const telHref = (n = '') => `tel:${n.replace(/[^\d+]/g, '')}`;
 export const mailHref = (e = '') => `mailto:${e}`;
 

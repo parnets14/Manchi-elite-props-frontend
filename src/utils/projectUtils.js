@@ -1,4 +1,5 @@
 // Shared helpers for project listing and detail pages
+import { getMapLink } from './contactUtils';
 
 const UNIT_TO_LAKH = { cr: 100, crore: 100, crores: 100, l: 1, lac: 1, lacs: 1, lakh: 1, lakhs: 1 };
 
@@ -37,8 +38,9 @@ export const statusLabel = (s) => (s === 'Ongoing' ? 'Under Construction' : s);
 
 export const digitsOnly = (s = '') => s.replace(/\D/g, '');
 
+// The project's own Maps link if set, otherwise a search by name and location
 export const mapUrl = (p) =>
-  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name} ${p.location}`)}`;
+  getMapLink({ mapEmbed: p.mapLink, address: `${p.name} ${p.location}` });
 
 export const whatsappUrl = (number, p) =>
   `https://wa.me/${digitsOnly(number)}?text=${encodeURIComponent(`Hi, I'm interested in ${p.name}, ${p.location}. Please share details.`)}`;

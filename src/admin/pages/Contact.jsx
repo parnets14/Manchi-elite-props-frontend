@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useData } from '../context/DataContext';
-import { getPhones, getEmails, isValidPhone, isValidEmail, MAX_PHONES, MAX_EMAILS } from '../../utils/contactUtils';
+import { getPhones, getEmails, isValidPhone, isValidEmail, getMapEmbedSrc, MAX_PHONES, MAX_EMAILS } from '../../utils/contactUtils';
 import {
   MdOutlinePhone, MdOutlineEmail, MdOutlineLocationOn, MdWhatsapp, MdOutlineAccessTime,
   MdOutlineMap, MdOpenInNew, MdOutlineHelpOutline, MdEdit, MdDelete, MdOutlineSave,
@@ -150,7 +150,7 @@ export default function AdminContact() {
 
   const [activeTab,  setActiveTab]  = useState('cards');
   // Load phones/emails as lists, migrating the old single phone/email fields
-  const toForm = (c) => ({ ...c, phones: getPhones(c), emails: getEmails(c) });
+  const toForm = (c) => ({ ...c, phones: getPhones(c), emails: getEmails(c), mapEmbed: (c.mapEmbed || c.directions || '').trim(), directions: (c.mapEmbed || c.directions || '').trim() });
   const [info,       setInfo]       = useState(() => toForm(contact));
   const [infoSaved,  setInfoSaved]  = useState(false);
 
@@ -159,6 +159,7 @@ export default function AdminContact() {
   const infoDirty = JSON.stringify({ ...info, faqs: undefined }) !==
                     JSON.stringify({ ...toForm(contact), faqs: undefined });
 
+  const mapPreviewSrc = getMapEmbedSrc({ mapEmbed: info.mapEmbed, address: info.address });
   const filledPhones = (info.phones || []).filter(x => x.value.trim());
   const filledEmails = (info.emails || []).filter(x => x.value.trim());
   const infoInvalid =
@@ -166,15 +167,31 @@ export default function AdminContact() {
     filledPhones.some(x => !isValidPhone(x.value)) ||
     filledEmails.some(x => !isValidEmail(x.value));
 
+  const [saveError, setSaveError] = useState('');
+  const [saving,    setSaving]    = useState(false);
+
   const saveInfo = async () => {
-    if (infoInvalid) return;
-    const { faqs: _faqs, ...rest } = info;
-    const phones = (rest.phones || []).filter(x => x.value.trim());
-    const emails = (rest.emails || []).filter(x => x.value.trim());
-    // Keep the single fields in sync for older parts of the site
-    await updateContact({ ...rest, phones, emails, phone: phones[0]?.value || '', email: emails[0]?.value || '' });
-    setInfoSaved(true);
-    setTimeout(() => setInfoSaved(false), 3000);
+    if (infoInvalid || saving) return;
+    // Send only editable fields (no _id, timestamps, FAQs)
+    const pick = ['address', 'whatsapp', 'city', 'branch', 'hours'];
+    const payload = Object.fromEntries(pick.map(k => [k, info[k] ?? '']));
+    // One map link serves both the embedded map and the Get Directions button
+    const mapLink = (info.mapEmbed || '').trim();
+    payload.mapEmbed = mapLink;
+    payload.directions = mapLink;
+    const phones = filledPhones.map(({ label, value }) => ({ label: label.trim(), value: value.trim() }));
+    const emails = filledEmails.map(({ label, value }) => ({ label: label.trim(), value: value.trim().toLowerCase() }));
+    setSaving(true); setSaveError('');
+    try {
+      // Keep the single phone/email fields in sync for older parts of the site
+      await updateContact({ ...payload, phones, emails, phone: phones[0].value, email: emails[0].value });
+      setInfoSaved(true);
+      setTimeout(() => setInfoSaved(false), 3000);
+    } catch (err) {
+      setSaveError(err.response?.data?.message || err.message || 'Save failed. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const sf = (key, val) => setInfo(f => ({ ...f, [key]: val }));
@@ -316,7 +333,12 @@ export default function AdminContact() {
                   : 'Please fix the highlighted phone numbers or emails before saving.'}
               </p>
             )}
-            <SaveBar dirty={infoDirty && !infoInvalid} saved={infoSaved} onSave={saveInfo} />
+            {saveError && (
+              <p className="mt-4 bg-red-50 border border-red-200 text-red-600 text-sm px-4 py-2.5">
+                Could not save: {saveError}
+              </p>
+            )}
+            <SaveBar dirty={infoDirty && !infoInvalid && !saving} saved={infoSaved} onSave={saveInfo} />
           </div>
         )}
 
@@ -340,32 +362,31 @@ export default function AdminContact() {
               </Field>
 
               <div className="sm:col-span-2">
-                <Field label="Google Maps Directions URL" icon={<LinkIcon />} hint="Paste the 'Get Directions' link from Google Maps">
-                  <input type="url" value={info.directions || ''} onChange={e => sf('directions', e.target.value)}
-                    placeholder="https://www.google.com/maps/dir/?api=1&destination=…" className={inp} />
-                </Field>
-              </div>
-
-              <div className="sm:col-span-2">
-                <Field label="Google Maps Embed URL" icon={<MapIcon />} hint="Google Maps → Share → Embed a map → copy the src URL">
-                  <input type="url" value={info.mapEmbed || ''} onChange={e => sf('mapEmbed', e.target.value)}
-                    placeholder="https://www.google.com/maps/embed?pb=…" className={inp} />
+                <Field label="Google Maps Link" icon={<LinkIcon />}
+                  hint="One link is enough. It shows the map on the Contact page and powers the Get Directions button. Leave empty to use the address.">
+                  <input type="text" value={info.mapEmbed || ''} onChange={e => sf('mapEmbed', e.target.value)}
+                    placeholder="https://www.google.com/maps/place/…" className={inp} />
                 </Field>
 
-                {info.mapEmbed && (
+                {mapPreviewSrc && (
                   <div className="mt-3 border border-gray-200 overflow-hidden">
                     <div className="flex items-center gap-2 bg-gray-50 px-3 py-2 border-b border-gray-100">
                       <span className="text-[#c9a84c]"><MapIcon /></span>
                       <span className="text-gray-500 text-xs font-semibold tracking-wide">Map Preview</span>
                     </div>
-                    <iframe src={info.mapEmbed} title="Map preview" width="100%" height="200"
-                      style={{ border: 0, display: 'block', filter: 'grayscale(20%)' }} loading="lazy" />
+                    <iframe src={mapPreviewSrc} title="Map preview" width="100%" height="220"
+                      style={{ border: 0, display: 'block' }} loading="lazy" />
                   </div>
                 )}
               </div>
             </div>
 
-            <SaveBar dirty={infoDirty} saved={infoSaved} onSave={saveInfo} />
+            {saveError && (
+              <p className="mt-4 bg-red-50 border border-red-200 text-red-600 text-sm px-4 py-2.5">
+                Could not save: {saveError}
+              </p>
+            )}
+            <SaveBar dirty={infoDirty && !infoInvalid && !saving} saved={infoSaved} onSave={saveInfo} />
           </div>
         )}
 

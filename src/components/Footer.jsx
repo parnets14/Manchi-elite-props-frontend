@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import logo from '../assets/logo.png';
+import logo from '../assets/logo-trim.png';
 import { useData } from '../admin/context/DataContext';
 import { MdOutlineLocationOn, MdOutlinePhone, MdOutlineEmail } from 'react-icons/md';
 import { getPhones, getEmails, telHref, mailHref } from '../utils/contactUtils';
@@ -79,8 +79,8 @@ export default function Footer() {
           <img
             src={logo}
             alt="Manchi Elite Props"
-            className="h-20 w-auto mb-5 object-contain"
-            style={{ mixBlendMode: 'screen' }}
+            className="h-24 w-auto mb-5 object-contain"
+            style={{ filter: 'brightness(1.35) saturate(1.3) contrast(1.05) drop-shadow(0 0 8px rgba(240,192,64,0.3))' }}
           />
           <p className="text-white/55 text-sm leading-relaxed mb-6 max-w-xs">
             Manchi Elite Props (MEP) is your trusted channel partner and real estate

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useData } from '../admin/context/DataContext';
-import { enquiriesAPI, projectsAPI } from '../services/api';
+import { projectsAPI } from '../services/api';
+import { getMapEmbedSrc } from '../utils/contactUtils';
 import CallBackModal from '../components/CallBackModal';
 import FloorPlansPricing from '../components/FloorPlansPricing';
 import { ConstructionIcon, CalendarIcon, BedIcon, SizeIcon, UnitsIcon, AreaIcon } from '../components/FactIcons';
@@ -12,7 +13,7 @@ import {
   MdOutlineLocationOn, MdOutlineShare, MdOutlineLocalOffer,
   MdOutlineVerifiedUser, MdOutlineSquareFoot,
   MdPlayArrow, MdPhotoLibrary, MdClose, MdChevronLeft, MdChevronRight, MdArrowBack, MdCheck,
-  MdCheckCircle, MdPhoneInTalk, MdOutlinePerson, MdOutlineEmail, MdOutlinePhone,
+  MdCheckCircle, MdPhoneInTalk,
   MdLocalFireDepartment, MdOutlinePlace, MdOutlineFileDownload, MdOutlineHolidayVillage,
 } from 'react-icons/md';
 
@@ -119,33 +120,8 @@ function MiniCard({ s }) {
   );
 }
 
-// ── Sidebar enquiry form ─────────────────────────────────────────────────────
-function ContactForm({ project }) {
-  const [form, setForm] = useState({ name: '', email: '', phone: '' });
-  const [state, setState] = useState('idle');
-  const [err, setErr] = useState('');
-
-  const submit = async (e) => {
-    e.preventDefault();
-    if (!form.name.trim()) return setErr('Please enter your name.');
-    if (digitsOnly(form.phone).length < 10) return setErr('Please enter a valid 10-digit phone number.');
-    if (form.email && !/^\S+@\S+\.\S+$/.test(form.email)) return setErr('Please enter a valid email.');
-    setErr(''); setState('sending');
-    try {
-      await enquiriesAPI.create({
-        name: form.name.trim(), email: form.email.trim(), phone: `+91 ${form.phone.trim()}`,
-        type: project.type, city: project.location,
-        message: `Enquiry from project page: ${project.name}`,
-      });
-      setState('done');
-    } catch {
-      setState('idle'); setErr('Something went wrong. Please try again.');
-    }
-  };
-
-  const field = 'flex items-center border border-gray-300 rounded-md focus-within:border-gold bg-white';
-  const input = 'flex-1 min-w-0 px-3 py-3 text-sm outline-none bg-transparent';
-
+// ── Sidebar contact card (opens the Contact page) ────────────────────────────
+function ContactCard({ project }) {
   return (
     <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
       <div className="flex items-center gap-1.5 bg-gold/15 text-gray-900 text-xs font-semibold px-4 py-2">
@@ -156,34 +132,10 @@ function ContactForm({ project }) {
         <h3 className="font-heading text-lg font-bold text-gray-900">Contact Our Property Experts</h3>
         <p className="text-gray-500 text-xs mt-1 mb-4">Get the best price, site visit and exclusive offers for {project.name}.</p>
 
-        {state === 'done' ? (
-          <div className="text-center py-6">
-            <MdCheckCircle className="w-12 h-12 text-green-600 mx-auto mb-2" />
-            <p className="font-semibold text-gray-900">Thank you!</p>
-            <p className="text-gray-500 text-sm">Our advisor will contact you shortly.</p>
-          </div>
-        ) : (
-          <form onSubmit={submit} className="space-y-3">
-            <label className={field}>
-              <input className={input} placeholder="Name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
-              <MdOutlinePerson className="w-5 h-5 text-gray-400 mr-3" />
-            </label>
-            <label className={field}>
-              <input className={input} type="email" placeholder="Email ID" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
-              <MdOutlineEmail className="w-5 h-5 text-gray-400 mr-3" />
-            </label>
-            <label className={field}>
-              <span className="pl-3 pr-2 text-sm text-gray-700 border-r border-gray-200">+91</span>
-              <input className={input} type="tel" placeholder="Phone Number" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} />
-              <MdOutlinePhone className="w-5 h-5 text-gray-400 mr-3" />
-            </label>
-            {err && <p className="text-red-500 text-xs">{err}</p>}
-            <button type="submit" disabled={state === 'sending'}
-              className="w-full flex items-center justify-center gap-2 bg-gold-gradient text-white font-bold text-sm py-3 rounded-md hover:opacity-90 disabled:opacity-60">
-              <MdPhoneInTalk className="w-4 h-4" /> {state === 'sending' ? 'Sending…' : 'Contact Now'}
-            </button>
-          </form>
-        )}
+        <Link to={`/contact?project=${encodeURIComponent(project.name)}`}
+          className="w-full flex items-center justify-center gap-2 bg-gold-gradient text-white font-bold text-sm py-3 rounded-md hover:opacity-90 transition-opacity">
+          <MdPhoneInTalk className="w-4 h-4" /> Contact Now
+        </Link>
 
         <ul className="mt-5 space-y-2 text-xs text-gray-600">
           {['Dedicated relationship manager', 'Free site visit with pickup', 'Best price and offers guaranteed', 'Home loan assistance'].map(t => (
@@ -194,7 +146,6 @@ function ContactForm({ project }) {
     </div>
   );
 }
-
 // ── Page ─────────────────────────────────────────────────────────────────────
 export default function ProjectDetail() {
   const { id } = useParams();
@@ -644,7 +595,7 @@ export default function ProjectDetail() {
               <FloorPlansPricing
                 project={p}
                 onViewPlan={(src, title) => setLightbox({ items: [{ src, title }], start: 0 })}
-                onEnquire={(c) => setCallBack({ note: `${c.bhk}${c.size ? ` - ${c.size}` : ''}` })}
+                onEnquire={(c) => navigate(`/contact?project=${encodeURIComponent(p.name)}&unit=${encodeURIComponent([c.bhk, c.size].filter(Boolean).join(' - '))}`)}
               />
             </section>
           )}
@@ -687,7 +638,7 @@ export default function ProjectDetail() {
             <div className="rounded-lg overflow-hidden border border-gray-200 h-72">
               <iframe
                 title={`${p.name} location`}
-                src={`https://maps.google.com/maps?q=${encodeURIComponent(`${p.name} ${p.location}`)}&z=14&output=embed`}
+                src={getMapEmbedSrc({ mapEmbed: p.mapLink, address: `${p.name} ${p.location}` })}
                 className="w-full h-full" loading="lazy" referrerPolicy="no-referrer-when-downgrade"
               />
             </div>
@@ -761,7 +712,7 @@ export default function ProjectDetail() {
 
         {/* Sticky form */}
         <aside className="w-full lg:w-[340px] shrink-0 lg:sticky" style={{ top: navTop + 120 }}>
-          <ContactForm project={p} />
+          <ContactCard project={p} />
         </aside>
       </div>
 

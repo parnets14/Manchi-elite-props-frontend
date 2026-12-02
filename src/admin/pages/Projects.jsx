@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { useData } from '../context/DataContext';
 import { uploadAPI } from '../../services/api';
+import { getMapEmbedSrc } from '../../utils/contactUtils';
 import {
   MdUpload, MdClose, MdImage, MdAdd, MdEdit, MdDelete, MdErrorOutline, MdStar,
 } from 'react-icons/md';
@@ -117,7 +118,7 @@ const ZONE_OPTIONS   = ['East', 'North', 'South', 'Central', 'West'];
 
 const EMPTY = {
   name: '', type: 'Residential', category: 'apartment',
-  location: '', zone: '', price: '', area: '', bedrooms: '',
+  location: '', zone: '', mapLink: '', price: '', area: '', bedrooms: '',
   status: 'Ongoing', featured: false, img: '', desc: '',
   rera: '', possession: '', units: '', totalArea: '', pricePerSqft: '',
   highlightsText: '', configs: [],
@@ -491,6 +492,21 @@ export default function AdminProjects() {
                 </select>
               </Field>
             </div>
+            <Field label="Map Location (Google Maps link)">
+              <input type="text" placeholder="https://www.google.com/maps/place/…" value={form.mapLink || ''}
+                onChange={e => sf('mapLink', e.target.value)} className={inp} />
+              <p className="text-gray-400 text-xs mt-1">
+                Open the project in Google Maps, copy the link from the address bar and paste it here. It is shown on the project page map. Leave empty to search by name and location.
+              </p>
+              {(() => {
+                const src = getMapEmbedSrc({ mapEmbed: form.mapLink, address: `${form.name} ${form.location}`.trim() });
+                return form.mapLink && src ? (
+                  <div className="mt-2 border border-gray-200 overflow-hidden">
+                    <iframe src={src} title="Map preview" width="100%" height="170" style={{ border: 0, display: 'block' }} loading="lazy" />
+                  </div>
+                ) : null;
+              })()}
+            </Field>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label="Price Range *">
                 <input type="text" placeholder="₹85L – ₹2.4Cr" value={form.price}

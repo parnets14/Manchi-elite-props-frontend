@@ -244,16 +244,20 @@ export default function Contact() {
                         </div>
                         <div>
                           <label htmlFor="city" className="block text-gray-500 text-xs tracking-widest uppercase mb-2">Preferred City</label>
-                          <select
-                            id="city" name="city"
+                          <input
+                            id="city" name="city" type="text" list="city-options" autoComplete="address-level2"
                             value={form.city} onChange={handleChange}
-                            className="w-full bg-[#faf8f3] border border-gray-200 rounded-lg text-gray-900 focus:border-gold focus:bg-white px-4 py-3 outline-none transition-colors duration-300 text-sm"
-                          >
-                            <option value="">Select city...</option>
-                            <option value="bangalore">Bangalore</option>
-                            <option value="Bangalore">Bangalore</option>
-                            <option value="both">Both Cities</option>
-                          </select>
+                            placeholder="Type your preferred city or area"
+                            className="w-full bg-[#faf8f3] border border-gray-200 rounded-lg text-gray-900 placeholder-gray-400 focus:border-gold focus:bg-white px-4 py-3 outline-none transition-colors duration-300 text-sm"
+                          />
+                          <datalist id="city-options">
+                            <option value="Bangalore" />
+                            <option value="East Bangalore" />
+                            <option value="North Bangalore" />
+                            <option value="South Bangalore" />
+                            <option value="Central Bangalore" />
+                            <option value="West Bangalore" />
+                          </datalist>
                         </div>
                       </div>
                       <div className="grid sm:grid-cols-2 gap-5">
@@ -437,7 +441,8 @@ export default function Contact() {
         </div>
       </section>
 
-      {/* ── FAQ ── */}
+      {/* ── FAQ (hidden when there are no FAQs) ── */}
+      {faqs.length > 0 && (
       <section className="py-20 bg-[#f9f7f4]">
         <div className="max-w-7xl mx-auto px-6">
           <div className="text-center mb-12">
@@ -470,10 +475,10 @@ export default function Contact() {
                 </button>
                 <div
                   className={`overflow-hidden transition-all duration-300 ${
-                    openFaq === i ? 'max-h-48 opacity-100' : 'max-h-0 opacity-0'
+                    openFaq === i ? 'max-h-[40rem] opacity-100' : 'max-h-0 opacity-0'
                   }`}
                 >
-                  <p className="px-5 pb-5 text-gray-500 text-sm leading-relaxed border-t border-gold/10 pt-3">{a}</p>
+                  <p className="px-5 pb-5 text-gray-500 text-sm leading-relaxed whitespace-pre-line border-t border-gold/10 pt-3">{a}</p>
                 </div>
               </div>
             ))}
@@ -491,6 +496,7 @@ export default function Contact() {
           </p>
         </div>
       </section>
+      )}
 
       {/* ── CTA Dark ── */}
       <section className="relative py-24 overflow-hidden">

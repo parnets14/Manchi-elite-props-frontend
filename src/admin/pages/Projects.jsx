@@ -617,6 +617,36 @@ export default function AdminProjects() {
               />
             </Field>
 
+            {/* More photos (photo slider on the list, gallery on the project page) */}
+            <Field label={`More Photos (${form.gallery.length})`}>
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                {form.gallery.map((url, i) => (
+                  <div key={url + i} className="relative aspect-[4/3] border border-gray-200 bg-gray-50 overflow-hidden group">
+                    <img src={url} alt="" className="w-full h-full object-cover" onError={e => { e.target.style.opacity = 0.2; }} />
+                    <span className="absolute top-1 left-1 bg-black/60 text-white text-[10px] font-bold px-1.5 py-0.5">{i + 2}</span>
+                    <div className="absolute inset-x-0 bottom-0 flex opacity-0 group-hover:opacity-100 transition-opacity">
+                      <button type="button" title="Use as the main image"
+                        onClick={() => setForm(f => {
+                          const next = f.gallery.filter((_, idx) => idx !== i);
+                          return { ...f, img: url, gallery: f.img ? [f.img, ...next] : next };
+                        })}
+                        className="flex-1 bg-black/70 text-white text-[10px] font-bold uppercase py-1 hover:bg-[#c9a84c]">Main</button>
+                      <button type="button" title="Remove photo"
+                        onClick={() => sf('gallery', form.gallery.filter((_, idx) => idx !== i))}
+                        className="w-7 bg-black/70 text-white flex items-center justify-center hover:bg-red-600"><MdClose /></button>
+                    </div>
+                  </div>
+                ))}
+                <label className="aspect-[4/3] border-2 border-dashed border-gray-300 flex flex-col items-center justify-center gap-1 text-gray-400 hover:border-[#c9a84c] hover:text-[#c9a84c] cursor-pointer text-xs text-center px-1">
+                  {mediaBusy === 'gallery' ? <AiOutlineLoading3Quarters className="animate-spin text-lg" /> : <MdAdd className="text-xl" />}
+                  {mediaBusy === 'gallery' ? 'Uploading…' : 'Add photos'}
+                  <input type="file" accept="image/*" multiple className="hidden"
+                    onChange={e => { const files = e.target.files; uploadMany(files, 'gallery', url => setForm(f => ({ ...f, gallery: [...f.gallery, url] }))); e.target.value = ''; }} />
+                </label>
+              </div>
+              <p className="text-gray-400 text-xs mt-1.5">Select several photos at once. They show in the photo slider on the project card and in the gallery on the project page.</p>
+            </Field>
+
             <Field label="Short Description">
               <textarea rows={2} placeholder="Brief description shown on project cards…" value={form.desc}
                 onChange={e => sf('desc', e.target.value)} className={`${inp} resize-none`} />
@@ -642,27 +672,6 @@ export default function AdminProjects() {
                 <Field label="Location & Connectivity (one per line, Place - Distance)">
                   <textarea rows={3} placeholder={'Kempegowda Airport - 25 km\nManyata Tech Park - 12 km'}
                     value={form.nearbyText} onChange={e => sf('nearbyText', e.target.value)} className={`${inp} resize-y`} />
-                </Field>
-
-                {/* Gallery */}
-                <Field label={`Photo Gallery (${form.gallery.length})`}>
-                  <div className="grid grid-cols-4 gap-2">
-                    {form.gallery.map((url, i) => (
-                      <div key={url + i} className="relative aspect-[4/3] border border-gray-200 overflow-hidden group">
-                        <img src={url} alt="" className="w-full h-full object-cover" />
-                        <button type="button" onClick={() => sf('gallery', form.gallery.filter((_, idx) => idx !== i))}
-                          className="absolute top-1 right-1 w-6 h-6 bg-white/90 text-red-500 flex items-center justify-center opacity-0 group-hover:opacity-100">
-                          <MdClose />
-                        </button>
-                      </div>
-                    ))}
-                    <label className="aspect-[4/3] border-2 border-dashed border-gray-300 flex flex-col items-center justify-center text-gray-400 hover:border-[#c9a84c] hover:text-[#c9a84c] cursor-pointer text-xs">
-                      {mediaBusy === 'gallery' ? <AiOutlineLoading3Quarters className="animate-spin text-lg" /> : <MdAdd className="text-xl" />}
-                      Add photos
-                      <input type="file" accept="image/*" multiple className="hidden"
-                        onChange={e => { const files = e.target.files; uploadMany(files, 'gallery', url => setForm(f => ({ ...f, gallery: [...f.gallery, url] }))); e.target.value = ''; }} />
-                    </label>
-                  </div>
                 </Field>
 
                 {/* Video */}

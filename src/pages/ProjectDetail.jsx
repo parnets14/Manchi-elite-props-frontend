@@ -22,6 +22,19 @@ import { FaWhatsapp } from 'react-icons/fa';
 
 const zoneLabel = (z) => (z ? `${z} Bangalore` : '');
 
+// Builder logo, falling back to initials when there is no logo or the file is missing
+function BuilderLogo({ logo, name = '' }) {
+  const [failed, setFailed] = useState(false);
+  if (logo && !failed) {
+    return <img src={logo} alt={name} onError={() => setFailed(true)} className="w-full h-full object-contain p-1.5" />;
+  }
+  return (
+    <span className="font-heading font-black text-xl gold-text">
+      {name.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase()}
+    </span>
+  );
+}
+
 // ── Lightbox for photos and floor plans ──────────────────────────────────────
 function Lightbox({ items, start, onClose }) {
   const [i, setI] = useState(start);
@@ -359,10 +372,8 @@ export default function ProjectDetail() {
           {/* Title row */}
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-start gap-4 min-w-0">
-              <div className="w-16 h-16 shrink-0 border border-gray-200 rounded-lg flex items-center justify-center bg-[#faf7f0]">
-                <span className="font-heading font-black text-xl gold-text">
-                  {(p.developer || p.name).split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()}
-                </span>
+              <div className={`w-16 h-16 shrink-0 border border-gray-200 rounded-lg flex items-center justify-center overflow-hidden ${p.builderLogo ? 'bg-white' : 'bg-[#faf7f0]'}`}>
+                <BuilderLogo logo={p.builderLogo} name={p.developer || p.name} />
               </div>
               <div className="min-w-0">
                 <h1 className="font-heading text-2xl md:text-3xl font-bold text-gray-900 leading-tight">{p.name}</h1>

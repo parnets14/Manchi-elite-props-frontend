@@ -4,6 +4,7 @@ import { useData } from '../admin/context/DataContext';
 import { MdCheck, MdSearch, MdTune, MdRefresh, MdClose } from 'react-icons/md';
 import CallBackModal from '../components/CallBackModal';
 import ProjectListCard from '../components/ProjectListCard';
+import { WHATSAPP_NUMBER } from '../utils/whatsapp';
 import { parsePrice, localityOf } from '../utils/projectUtils';
 
 // ── Filter options ───────────────────────────────────────────────────────────
@@ -174,7 +175,8 @@ export default function Projects() {
     if (sort === 'price-asc')  sorted.sort((a, b) => priceLo(a) - priceLo(b));
     if (sort === 'price-desc') sorted.sort((a, b) => (parsePrice(b.price)?.lo ?? -1) - (parsePrice(a.price)?.lo ?? -1));
     if (sort === 'newest')     sorted.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-    if (sort === 'relevance')  sorted.sort((a, b) => Number(!!b.featured) - Number(!!a.featured));
+    // 'relevance' keeps upload order: the first project added is shown first
+    if (sort === 'relevance')  sorted.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
     return sorted;
   }, [allProjects, f, sort]);
 
@@ -333,7 +335,7 @@ export default function Projects() {
             ) : (
               <div className="space-y-4">
                 {list.map(p => (
-                  <ProjectListCard key={p.id || p.name} p={p} whatsapp={contact?.whatsapp}
+                  <ProjectListCard key={p.id || p.name} p={p} whatsapp={WHATSAPP_NUMBER}
                     onCallBack={pr => setCallBack({ project: pr, mode: 'callback' })}
                     onBrochure={pr => setCallBack({ project: pr, mode: 'brochure' })}
                     onBuilder={b => { set('builders', [b]); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />

@@ -3,6 +3,7 @@ import logo from '../assets/logo-trim.png';
 import { useData } from '../admin/context/DataContext';
 import { MdOutlineLocationOn, MdOutlinePhone, MdOutlineEmail } from 'react-icons/md';
 import { getPhones, getEmails, telHref, mailHref } from '../utils/contactUtils';
+import { WHATSAPP_NUMBER } from '../utils/whatsapp';
 import { FaFacebookF, FaInstagram, FaWhatsapp, FaYoutube } from 'react-icons/fa';
 
 const quickLinks = [
@@ -24,14 +25,17 @@ const services = [
 const socials = [
   {
     label: 'Facebook',
+    href: 'https://www.facebook.com/share/1LpevZ4i1J/',
     icon: <FaFacebookF className="w-3.5 h-3.5" />,
   },
   {
     label: 'Instagram',
+    href: 'https://www.instagram.com/manchi_elite_props?utm_source=qr&hvrq=MWNmeTRnZGh0MDFhYw==',
     icon: <FaInstagram className="w-3.5 h-3.5" />,
   },
   {
     label: 'WhatsApp',
+    href: `https://wa.me/${WHATSAPP_NUMBER}`,
     icon: <FaWhatsapp className="w-3.5 h-3.5" />,
   },
   {
@@ -89,10 +93,11 @@ export default function Footer() {
           </p>
           {/* Social icons */}
           <div className="flex gap-3">
-            {socials.map(({ label, icon }) => (
+            {socials.map(({ label, icon, href }) => (
               <a
                 key={label}
-                href="#"
+                href={href || '#'}
+                {...(href ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                 aria-label={label}
                 className="w-8 h-8 rounded-full border border-gold/30 flex items-center justify-center text-gold/60 hover:border-gold hover:text-gold hover:bg-gold/10 transition-all duration-300"
               >

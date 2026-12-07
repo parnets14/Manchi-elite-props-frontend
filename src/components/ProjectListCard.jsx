@@ -245,10 +245,10 @@ export default function ProjectListCard({ p, whatsapp, onCallBack, onBrochure, o
           <Link to={url} className="text-gray-700 text-xs underline underline-offset-2 mt-1 hover:text-gold">View details</Link>
 
           <div className="mt-auto pt-5 space-y-2">
-            <button onClick={() => onCallBack(p)}
+            <Link to={`/contact?project=${encodeURIComponent(p.name)}`}
               className="w-full flex items-center justify-center gap-2 bg-gold-gradient text-white font-bold text-sm py-3 rounded-lg hover:opacity-90 transition-opacity">
               <MdPhoneInTalk className="w-4 h-4" /> Get a Call Back
-            </button>
+            </Link>
             {p.brochure ? (
               <button onClick={() => onBrochure(p)}
                 className="w-full flex items-center justify-center gap-2 bg-white border border-gray-900 text-gray-900 font-bold text-sm py-3 rounded-lg hover:bg-gray-900 hover:text-white transition-colors">

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useData } from '../admin/context/DataContext';
 import { enquiriesAPI } from '../services/api';
+import { WHATSAPP_NUMBER } from '../utils/whatsapp';
 import { getPhones, getEmails, telHref, mailHref, getMapEmbedSrc, getMapLink } from '../utils/contactUtils';
 import { MdOutlinePhone, MdOutlineEmail, MdOutlinePlace, MdArrowForward, MdOutlineCheckCircle, MdErrorOutline, MdOutlineSend, MdOutlineLock, MdOutlineAccessTime, MdOutlineMap, MdAdd } from 'react-icons/md';
 import { FaWhatsapp } from 'react-icons/fa';
@@ -159,7 +160,7 @@ export default function Contact() {
 
             {/* WhatsApp */}
             <a
-              href={`https://wa.me/${contact.whatsapp.replace(/\D/g,'')}`}
+              href={`https://wa.me/${WHATSAPP_NUMBER}`}
               target="_blank"
               rel="noopener noreferrer"
               className={`${shell} flex items-center gap-3.5 p-5 border-green-200 hover:border-green-400 hover:shadow-[0_6px_24px_rgba(0,0,0,0.09)] transition-all duration-300 group`}

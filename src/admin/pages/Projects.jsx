@@ -1,9 +1,10 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useData } from '../context/DataContext';
 import { uploadAPI } from '../../services/api';
 import { getMapEmbedSrc } from '../../utils/contactUtils';
+import { exportProjects, parseProjectsFile } from '../../utils/projectExcel';
 import {
-  MdUpload, MdClose, MdImage, MdAdd, MdEdit, MdDelete, MdErrorOutline, MdStar,
+  MdUpload, MdClose, MdImage, MdAdd, MdEdit, MdDelete, MdErrorOutline, MdStar, MdFileDownload, MdFileUpload, MdChevronLeft, MdChevronRight,
 } from 'react-icons/md';
 import { AiOutlineLoading3Quarters } from 'react-icons/ai';
 
@@ -104,12 +105,13 @@ const statusStyle = {
   'Available':     'bg-purple-500/15 text-purple-500 border border-purple-500/30',
 };
 
-const CAT_MAP = {
-  Residential: 'apartment',
-  Apartment:   'apartment',
-  Villa:       'villa',
-  Commercial:  'commercial',
-  Plot:        'plot',
+// Category (used by the website filters) worked out from the free-text Type
+const categoryOf = (type = '') => {
+  const t = type.toLowerCase();
+  if (/villa|row\s*house|bungalow/.test(t)) return 'villa';
+  if (/plot|land/.test(t)) return 'plot';
+  if (/commercial|office|retail|shop/.test(t)) return 'commercial';
+  return 'apartment';
 };
 
 const TYPE_OPTIONS   = ['Residential', 'Apartment', 'Villa', 'Commercial', 'Plot'];
@@ -121,16 +123,23 @@ const EMPTY = {
   location: '', zone: '', mapLink: '', price: '', area: '', bedrooms: '',
   status: 'Ongoing', featured: false, img: '', desc: '',
   rera: '', possession: '', units: '', totalArea: '', pricePerSqft: '',
+  towers: '', availability: '', landmark: '', approval: '', katha: '',
   highlightsText: '', configs: [],
   developer: '', about: '', whyText: '', amenitiesText: '', nearbyText: '',
   gallery: [], floorPlans: [], video: '', tag: '', brochure: '', builderLogo: '',
+};
+
+// Defaults for projects created from an Excel import
+const EMPTY_DATA = {
+  type: 'Apartment', category: 'apartment', status: 'Ongoing', featured: false,
+  img: '', desc: '', gallery: [], floorPlans: [], whyConsider: [], nearby: [],
 };
 
 function Modal({ title, onClose, onSave, saveLabel, saveDisabled, children }) {
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}>
-      <div className="bg-white border border-gray-300 w-full sm:max-w-2xl max-h-[92vh] flex flex-col rounded-t-xl sm:rounded-none overflow-hidden"
+      <div className="bg-white border border-gray-300 w-full sm:max-w-3xl max-h-[92vh] flex flex-col rounded-t-xl sm:rounded-none overflow-hidden"
         onClick={e => e.stopPropagation()}>
         <div className="h-1 w-full bg-gradient-to-r from-[#f0c040] to-[#c9a84c] shrink-0" />
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 shrink-0">
@@ -173,6 +182,111 @@ function DeleteModal({ onConfirm, onCancel }) {
   );
 }
 
+function ImportModal({ data, busy, result, onConfirm, onClose }) {
+  const newCount  = data.projects.filter(p => p._status === 'new').length;
+  const skipCount = data.projects.length - newCount;
+  const BADGE = {
+    new:    ['New', 'bg-green-50 text-green-600'],
+    exists: ['Already added', 'bg-gray-100 text-gray-500'],
+    repeat: ['Repeated in sheet', 'bg-amber-50 text-amber-600'],
+  };
+  return (
+    <Modal
+      title="Import Projects from Excel"
+      onClose={onClose}
+      onSave={onConfirm}
+      saveLabel={busy ? 'Importing…' : result ? 'Done' : newCount ? `Add ${newCount} New Project${newCount > 1 ? 's' : ''}` : 'Nothing new to add'}
+      saveDisabled={busy || (!result && !newCount)}
+    >
+      <p className="text-gray-500 text-sm mb-3">
+        {data.projects.length} projects in the sheet: <b className="text-green-600">{newCount} new</b> will be added
+        {skipCount > 0 && <>, <b>{skipCount}</b> already added are skipped and left unchanged</>}.
+        Images and builder logos are added afterwards by editing a project.
+      </p>
+      {data.skipped.length > 0 && (
+        <p className="text-amber-600 text-xs mb-3">Skipped rows: {data.skipped.map(s => `${s.row} (${s.reason})`).join(', ')}</p>
+      )}
+      <div className="border border-gray-200 overflow-x-auto max-h-[45vh] overflow-y-auto">
+        <table className="w-full text-xs">
+          <thead className="bg-gray-50 sticky top-0">
+            <tr>{['', 'Project', 'Zone', 'Address', 'Price', 'Units'].map(h => <th key={h} className="text-left text-gray-400 font-medium px-3 py-2 uppercase tracking-wider whitespace-nowrap">{h}</th>)}</tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {data.projects.map(p => (
+              <tr key={p._row} className={p._status === 'new' ? '' : 'opacity-60'}>
+                <td className="px-3 py-2"><span className={`px-1.5 py-0.5 font-bold whitespace-nowrap ${BADGE[p._status][1]}`}>{BADGE[p._status][0]}</span></td>
+                <td className="px-3 py-2 text-gray-900 font-medium whitespace-nowrap">{p.name}</td>
+                <td className="px-3 py-2 text-gray-500">{p.zone || '-'}</td>
+                <td className="px-3 py-2 text-gray-500 max-w-[220px] truncate">{p.location}</td>
+                <td className="px-3 py-2 text-gray-500 whitespace-nowrap">{p.price}</td>
+                <td className="px-3 py-2 text-gray-500">{p.units || '-'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {result && (
+        <p className={`text-sm mt-3 ${result.failed.length ? 'text-amber-600' : 'text-green-600'}`}>
+          {result.ok} new project{result.ok === 1 ? '' : 's'} added{result.failed.length ? `, ${result.failed.length} failed: ${result.failed.join(', ')}` : ' successfully.'}
+        </p>
+      )}
+    </Modal>
+  );
+}
+
+function Pagination({ page, pageCount, pageSize, total, onPage, onPageSize }) {
+  const from = (page - 1) * pageSize + 1;
+  const to   = Math.min(page * pageSize, total);
+  // Page numbers with "…" gaps, e.g. 1 … 4 5 6 … 12
+  const nums = [];
+  for (let i = 1; i <= pageCount; i++) {
+    if (i === 1 || i === pageCount || Math.abs(i - page) <= 1) nums.push(i);
+    else if (nums[nums.length - 1] !== '…') nums.push('…');
+  }
+  const btn = 'min-w-[34px] h-[34px] px-2 flex items-center justify-center text-sm border transition-colors';
+  return (
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white border border-gray-200 px-4 py-3">
+      <div className="flex items-center gap-3 text-sm text-gray-500">
+        <span>Showing <b className="text-gray-900">{from}–{to}</b> of <b className="text-gray-900">{total}</b></span>
+        <select value={pageSize} onChange={e => onPageSize(Number(e.target.value))}
+          className="bg-white border border-gray-300 text-gray-600 px-2 py-1 text-sm outline-none focus:border-[#c9a84c]">
+          {[10, 20, 50].map(n => <option key={n} value={n}>{n} / page</option>)}
+        </select>
+      </div>
+      <div className="flex items-center gap-1">
+        <button onClick={() => onPage(page - 1)} disabled={page === 1} title="Previous page"
+          className={`${btn} border-gray-300 text-gray-500 hover:border-[#c9a84c] hover:text-[#c9a84c] disabled:opacity-40 disabled:pointer-events-none`}>
+          <MdChevronLeft className="text-lg" />
+        </button>
+        {nums.map((n, i) => n === '…'
+          ? <span key={`gap${i}`} className="px-1 text-gray-400">…</span>
+          : (
+            <button key={n} onClick={() => onPage(n)}
+              className={`${btn} ${n === page ? 'bg-[#c9a84c] border-[#c9a84c] text-white font-bold' : 'border-gray-300 text-gray-600 hover:border-[#c9a84c] hover:text-[#c9a84c]'}`}>
+              {n}
+            </button>
+          ))}
+        <button onClick={() => onPage(page + 1)} disabled={page === pageCount} title="Next page"
+          className={`${btn} border-gray-300 text-gray-500 hover:border-[#c9a84c] hover:text-[#c9a84c] disabled:opacity-40 disabled:pointer-events-none`}>
+          <MdChevronRight className="text-lg" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Section({ n, title, children }) {
+  return (
+    <section className="border border-gray-200 rounded-sm">
+      <div className="flex items-center gap-2.5 bg-gray-50 border-b border-gray-200 px-4 py-2.5">
+        <span className="w-5 h-5 rounded-full bg-[#c9a84c] text-white text-[11px] font-bold flex items-center justify-center">{n}</span>
+        <h4 className="text-gray-900 text-xs font-bold tracking-widest uppercase">{title}</h4>
+      </div>
+      <div className="p-4 space-y-4">{children}</div>
+    </section>
+  );
+}
+
 function Field({ label, children }) {
   return (
     <div>
@@ -198,6 +312,55 @@ export default function AdminProjects() {
 
   const [filterZone, setFilterZone] = useState('all');
 
+  // ── Excel import / export ──
+  const fileRef = useRef(null);
+  const [importData,   setImportData]   = useState(null);
+  const [importBusy,   setImportBusy]   = useState(false);
+  const [importResult, setImportResult] = useState(null);
+  const [excelErr,     setExcelErr]     = useState('');
+
+  const onPickExcel = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    setExcelErr(''); setImportResult(null);
+    try {
+      const parsed = await parseProjectsFile(file);
+      if (!parsed.projects.length) { setExcelErr('No projects found in that file.'); return; }
+      // Only projects that are not in the list yet are added; existing ones are never changed
+      const key = (s) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+      const have = new Set(projects.map(p => key(p.name || '')));
+      const seen = new Set();
+      parsed.projects = parsed.projects.map(p => {
+        const k = key(p.name);
+        const _status = have.has(k) ? 'exists' : seen.has(k) ? 'repeat' : 'new';
+        seen.add(k);
+        return { ...p, _status };
+      });
+      setImportData(parsed);
+    } catch (err) {
+      setExcelErr(err.message || 'Could not read that Excel file.');
+    }
+  };
+
+  const runImport = async () => {
+    if (importResult) { setImportData(null); setImportResult(null); return; }
+    setImportBusy(true);
+    const ok = []; const failed = [];
+    for (const { _row, _status, ...p } of importData.projects) {
+      if (_status !== 'new') continue;
+      const filled = Object.fromEntries(Object.entries(p).filter(([, v]) => (Array.isArray(v) ? v.length : v !== '' && v != null)));
+      try {
+        await addProject({ ...EMPTY_DATA, ...filled });
+        ok.push(p.name);
+      } catch (err) {
+        failed.push(`${p.name} (${err.response?.data?.message || 'error'})`);
+      }
+    }
+    setImportBusy(false);
+    setImportResult({ ok: ok.length, failed });
+  };
+
   const byZone = filterZone === 'all'
     ? projects
     : projects.filter(p => (filterZone === 'none' ? !p.zone : p.zone === filterZone));
@@ -215,13 +378,21 @@ export default function AdminProjects() {
         return false;
       });
 
+  // ── Pagination ──
+  const [page, setPage]         = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const curPage   = Math.min(page, pageCount);
+  const pageItems = filtered.slice((curPage - 1) * pageSize, curPage * pageSize);
+  useEffect(() => { setPage(1); }, [filterZone, filterType, pageSize]);
+
   const sf = (k, v) => { setUploadErr(''); setForm(f => ({ ...f, [k]: v })); };
 
   const openAdd  = () => { setForm(EMPTY);    setEditItem(null); setUploadErr(''); setShowModal(true); };
   const openEdit = (p) => {
     setForm({
       ...EMPTY, ...p,
-      highlightsText: (p.highlights || []).join(', '),
+      highlightsText: (p.highlights || []).join('\n'),
       configs: (p.configs || []).map(({ bhk = '', price = '', size = '', bathrooms = '', balconies = '', img = '' }) => ({ bhk, price, size, bathrooms, balconies, img })),
       whyText:       (p.whyConsider || []).join('\n'),
       amenitiesText: (p.amenities || []).join(', '),
@@ -286,8 +457,11 @@ export default function AdminProjects() {
           return m ? { place: m[1].trim(), distance: m[2].trim() } : { place: l, distance: '' };
         }),
         floorPlans:  [], // replaced by per-configuration floor plan images
-        category:   CAT_MAP[form.type] || 'apartment',
-        highlights: (highlightsText || '').split(',').map(s => s.trim()).filter(Boolean),
+        type:       (form.type || '').trim() || 'Apartment',
+        category:   categoryOf(form.type),
+        highlights: lines(highlightsText),
+        // Short card text comes from the first paragraph of About when not set
+        desc:       form.desc || (form.about || '').split(/\n\s*\n/)[0].trim().slice(0, 200),
         configs:    (form.configs || []).filter(c => c.bhk.trim() || c.price.trim() || c.size.trim() || c.img),
       };
       if (editItem) await updateProject({ ...data, id: editItem });
@@ -320,6 +494,17 @@ export default function AdminProjects() {
             <option value="commercial">Commercial</option>
             <option value="plot">Plot</option>
           </select>
+          <input ref={fileRef} type="file" accept=".xlsx" className="hidden" onChange={onPickExcel} />
+          <button onClick={() => fileRef.current?.click()} title="Import projects from an Excel file"
+            className="flex items-center gap-1.5 border border-gray-300 text-gray-600 text-xs font-bold tracking-widest uppercase px-3 py-2.5 hover:border-[#c9a84c] hover:text-[#c9a84c] transition-colors whitespace-nowrap">
+            <MdFileUpload className="text-lg" /> Import
+          </button>
+          <button onClick={() => exportProjects(projects)} title="Download all projects as Excel"
+            className="flex items-center gap-1.5 border border-gray-300 text-gray-600 text-xs font-bold tracking-widest uppercase px-3 py-2.5 hover:border-[#c9a84c] hover:text-[#c9a84c] transition-colors whitespace-nowrap">
+            <MdFileDownload className="text-lg" /> Export
+          </button>
+          <button onClick={() => exportProjects([], { template: true })} title="Download an empty Excel template"
+            className="text-gray-400 hover:text-[#c9a84c] text-xs underline whitespace-nowrap">Template</button>
           <button onClick={openAdd}
             className="flex items-center gap-2 bg-gradient-to-r from-[#f0c040] to-[#c9a84c] text-[#0d0d0d] font-heading font-black text-xs tracking-widest uppercase px-4 py-2.5 hover:opacity-90 transition-opacity whitespace-nowrap">
             <MdAdd className="text-lg" /> Add Project
@@ -327,9 +512,13 @@ export default function AdminProjects() {
         </div>
       </div>
 
+      {excelErr && (
+        <p className="text-red-500 text-sm flex items-center gap-1.5"><MdErrorOutline className="shrink-0" />{excelErr}</p>
+      )}
+
       {/* Mobile Cards */}
       <div className="sm:hidden space-y-3">
-        {filtered.map(p => (
+        {pageItems.map(p => (
           <div key={p.id} className="bg-white border border-gray-200 p-4">
             <div className="flex items-start gap-3 mb-3">
               {p.img && <img src={p.img} alt="" className="w-14 h-14 object-cover shrink-0 opacity-80" />}
@@ -369,7 +558,7 @@ export default function AdminProjects() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {filtered.map(p => (
+              {pageItems.map(p => (
                 <tr key={p.id} className="hover:bg-gray-50 transition-colors">
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-3">
@@ -416,6 +605,11 @@ export default function AdminProjects() {
         </div>
       </div>
 
+      {filtered.length > 0 && (
+        <Pagination page={curPage} pageCount={pageCount} pageSize={pageSize} total={filtered.length}
+          onPage={setPage} onPageSize={setPageSize} />
+      )}
+
       {/* Add/Edit Modal */}
       {showModal && (
         <Modal
@@ -425,305 +619,320 @@ export default function AdminProjects() {
           saveLabel={saving ? 'Saving…' : editItem ? 'Save Changes' : 'Add Project'}
           saveDisabled={saving || uploading || !!mediaBusy}
         >
-          <div className="space-y-4">
-            <Field label="Project Name *">
-              <input type="text" placeholder="e.g. MEP Grand Heights" value={form.name}
-                onChange={e => sf('name', e.target.value)} className={inp} />
-            </Field>
-            <Field label="Builder / Developer">
-              <input type="text" list="builder-options" placeholder="e.g. Prestige Group" value={form.developer}
-                onChange={e => sf('developer', e.target.value)} className={inp} />
-              <datalist id="builder-options">
-                {[...new Set(projects.map(p => (p.developer || '').trim()).filter(Boolean))].map(b => <option key={b} value={b} />)}
-              </datalist>
-              <p className="text-gray-400 text-xs mt-1">Pick an existing builder from the list so all their projects group together.</p>
-            </Field>
-            <Field label="Builder Logo (optional)">
-              <div className="flex items-center gap-3">
-                <div className="w-14 h-14 shrink-0 border border-gray-200 bg-white flex items-center justify-center overflow-hidden">
-                  {form.builderLogo
-                    ? <img src={form.builderLogo} alt="" className="w-full h-full object-contain p-1" />
-                    : <MdImage className="text-gray-300 text-2xl" />}
-                </div>
-                <label className="flex items-center gap-1 px-3 py-2 border border-gray-300 text-gray-500 text-xs font-bold uppercase hover:border-[#c9a84c] hover:text-[#c9a84c] cursor-pointer">
-                  {mediaBusy === 'logo' ? <AiOutlineLoading3Quarters className="animate-spin" /> : <MdUpload />}
-                  {form.builderLogo ? 'Replace' : 'Upload'}
-                  <input type="file" accept="image/*" className="hidden"
-                    onChange={e => { const files = e.target.files; uploadMany(files, 'logo', url => sf('builderLogo', url)); e.target.value = ''; }} />
-                </label>
-                {!form.builderLogo && (() => {
-                  // Reuse a logo already uploaded for the same builder
-                  const dev = (form.developer || '').trim().toLowerCase();
-                  const existing = dev && projects.find(x => (x.developer || '').trim().toLowerCase() === dev && x.builderLogo)?.builderLogo;
-                  return existing ? (
-                    <button type="button" onClick={() => sf('builderLogo', existing)} className="text-[#c9a84c] text-xs font-bold underline">
-                      Use saved logo
-                    </button>
-                  ) : null;
-                })()}
-                {form.builderLogo && (
-                  <button type="button" onClick={() => sf('builderLogo', '')} className="text-gray-400 hover:text-red-500 text-xs underline">Remove</button>
-                )}
-              </div>
-            </Field>
-            <div className="grid grid-cols-2 gap-4">
-              <Field label="Type">
-                <select value={form.type} onChange={e => sf('type', e.target.value)} className={sel}>
-                  {TYPE_OPTIONS.map(o => <option key={o}>{o}</option>)}
-                </select>
-              </Field>
-              <Field label="Status">
-                <select value={form.status} onChange={e => sf('status', e.target.value)} className={sel}>
-                  {STATUS_OPTIONS.map(o => <option key={o}>{o}</option>)}
-                </select>
-              </Field>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="sm:col-span-2">
-                <Field label="Location *">
-                  <input type="text" placeholder="e.g. Whitefield Road, Bangalore" value={form.location}
-                    onChange={e => sf('location', e.target.value)} className={inp} />
-                </Field>
-              </div>
-              <Field label="Zone">
-                <select value={form.zone || ''} onChange={e => sf('zone', e.target.value)} className={sel}>
-                  <option value="">Not set</option>
-                  {ZONE_OPTIONS.map(o => <option key={o} value={o}>{o} Bangalore</option>)}
-                </select>
-              </Field>
-            </div>
-            <Field label="Map Location (Google Maps link)">
-              <input type="text" placeholder="https://www.google.com/maps/place/…" value={form.mapLink || ''}
-                onChange={e => sf('mapLink', e.target.value)} className={inp} />
-              <p className="text-gray-400 text-xs mt-1">
-                Open the project in Google Maps, copy the link from the address bar and paste it here. It is shown on the project page map. Leave empty to search by name and location.
-              </p>
-              {(() => {
-                const src = getMapEmbedSrc({ mapEmbed: form.mapLink, address: `${form.name} ${form.location}`.trim() });
-                return form.mapLink && src ? (
-                  <div className="mt-2 border border-gray-200 overflow-hidden">
-                    <iframe src={src} title="Map preview" width="100%" height="170" style={{ border: 0, display: 'block' }} loading="lazy" />
-                  </div>
-                ) : null;
-              })()}
-            </Field>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Price Range *">
-                <input type="text" placeholder="₹85L – ₹2.4Cr" value={form.price}
-                  onChange={e => sf('price', e.target.value)} className={inp} />
-              </Field>
-              <Field label="Area">
-                <input type="text" placeholder="1200 – 2800 sq.ft" value={form.area}
-                  onChange={e => sf('area', e.target.value)} className={inp} />
-              </Field>
-            </div>
+          <div className="space-y-6">
 
-            {/* Listing details */}
-            <div className="border-t border-gray-200 pt-4">
-              <p className="text-[#c9a84c] text-xs font-bold tracking-widest uppercase mb-3">Listing Details (optional)</p>
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Field label="RERA Number">
-                    <input type="text" placeholder="PRM/KA/RERA/1251/446/PR/..." value={form.rera}
-                      onChange={e => sf('rera', e.target.value)} className={inp} />
-                  </Field>
-                  <Field label="Possession">
-                    <input type="text" placeholder="Jun 2028" value={form.possession}
-                      onChange={e => sf('possession', e.target.value)} className={inp} />
-                  </Field>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <Field label="No. of Units">
-                    <input type="text" placeholder="1,898" value={form.units}
-                      onChange={e => sf('units', e.target.value)} className={inp} />
-                  </Field>
-                  <Field label="Total Land Area">
-                    <input type="text" placeholder="40 acres" value={form.totalArea}
-                      onChange={e => sf('totalArea', e.target.value)} className={inp} />
-                  </Field>
-                  <Field label="Price / Sq.ft">
-                    <input type="text" placeholder="₹15,200" value={form.pricePerSqft}
-                      onChange={e => sf('pricePerSqft', e.target.value)} className={inp} />
-                  </Field>
-                </div>
-                <Field label="Special Tag (red label on card)">
-                  <input type="text" list="tag-options" placeholder="e.g. Township Project" value={form.tag}
-                    onChange={e => sf('tag', e.target.value)} className={inp} />
-                  <datalist id="tag-options">
-                    {['Township Project', 'Luxury Project', 'Gated Community', 'Limited Units', 'Pre-Launch Offer', 'Best Seller'].map(t => <option key={t} value={t} />)}
+            {/* 1 ── Basic details */}
+            <Section n={1} title="Basic Details">
+              <Field label="Project Name *">
+                <input type="text" placeholder="e.g. Brigade Autograph" value={form.name}
+                  onChange={e => sf('name', e.target.value)} className={inp} />
+              </Field>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Field label="Type">
+                  <input type="text" list="type-options" placeholder="e.g. Apartment, Golf Villas" value={form.type}
+                    onChange={e => sf('type', e.target.value)} className={inp} />
+                  <datalist id="type-options">
+                    {[...new Set([...TYPE_OPTIONS, ...projects.map(p => (p.type || '').trim()).filter(Boolean)])].map(o => <option key={o} value={o} />)}
                   </datalist>
                 </Field>
-                <Field label="Highlights (comma separated)">
-                  <input type="text" placeholder="On Whitefield Main Road, 20+ Amenities, Clubhouse" value={form.highlightsText}
-                    onChange={e => sf('highlightsText', e.target.value)} className={inp} />
+                <Field label="Status">
+                  <select value={form.status} onChange={e => sf('status', e.target.value)} className={sel}>
+                    {STATUS_OPTIONS.map(o => <option key={o}>{o}</option>)}
+                  </select>
                 </Field>
-
-                <Field label="Available Configurations">
-                  <div className="space-y-2">
-                    {form.configs.map((c, i) => (
-                      <div key={i} className="flex gap-3 border border-gray-200 bg-gray-50/60 p-3">
-                        {/* Floor plan image */}
-                        <label className="relative w-20 h-20 shrink-0 border border-dashed border-gray-300 bg-white flex flex-col items-center justify-center text-gray-400 hover:border-[#c9a84c] hover:text-[#c9a84c] cursor-pointer overflow-hidden text-[10px] text-center">
-                          {c.img
-                            ? <img src={c.img} alt="" className="absolute inset-0 w-full h-full object-cover" />
-                            : <>{mediaBusy === `cfg${i}` ? <AiOutlineLoading3Quarters className="animate-spin text-lg" /> : <MdImage className="text-xl" />}Floor plan</>}
-                          <input type="file" accept="image/*" className="hidden"
-                            onChange={e => { const files = e.target.files; uploadMany(files, `cfg${i}`, url => setConfig(i, 'img', url)); e.target.value = ''; }} />
-                        </label>
-                        <div className="flex-1 min-w-0 space-y-2">
-                          <div className="grid grid-cols-3 gap-2">
-                            <input type="text" placeholder="1 BHK Apartment" value={c.bhk}
-                              onChange={e => setConfig(i, 'bhk', e.target.value)} className={inp} />
-                            <input type="text" placeholder="₹1.07 Cr" value={c.price}
-                              onChange={e => setConfig(i, 'price', e.target.value)} className={inp} />
-                            <input type="text" placeholder="692 sq. ft." value={c.size}
-                              onChange={e => setConfig(i, 'size', e.target.value)} className={inp} />
-                          </div>
-                          <div className="grid grid-cols-3 gap-2">
-                            <input type="text" placeholder="Bathrooms (e.g. 1)" value={c.bathrooms}
-                              onChange={e => setConfig(i, 'bathrooms', e.target.value)} className={inp} />
-                            <input type="text" placeholder="Balconies (e.g. 1)" value={c.balconies}
-                              onChange={e => setConfig(i, 'balconies', e.target.value)} className={inp} />
-                            <div className="flex gap-2">
-                              {c.img && (
-                                <button type="button" onClick={() => setConfig(i, 'img', '')}
-                                  className="flex-1 border border-gray-300 text-gray-400 text-[10px] font-bold uppercase hover:text-red-500">Remove image</button>
-                              )}
-                              <button type="button" onClick={() => removeConfig(i)} title="Remove configuration"
-                                className="w-10 ml-auto flex items-center justify-center border border-gray-300 text-gray-400 hover:text-red-500 hover:border-red-300">
-                                <MdClose />
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                    <button type="button" onClick={addConfig}
-                      className="flex items-center gap-1 text-[#c9a84c] text-xs font-bold tracking-widest uppercase hover:underline">
-                      <MdAdd className="text-base" /> Add Configuration
-                    </button>
-                  </div>
+                <Field label="Zone">
+                  <select value={form.zone || ''} onChange={e => sf('zone', e.target.value)} className={sel}>
+                    <option value="">Not set</option>
+                    {ZONE_OPTIONS.map(o => <option key={o} value={o}>{o} Bangalore</option>)}
+                  </select>
                 </Field>
               </div>
-            </div>
+              <Field label="Address / Location *">
+                <input type="text" placeholder="e.g. Whitefield Road, Bangalore" value={form.location}
+                  onChange={e => sf('location', e.target.value)} className={inp} />
+              </Field>
+              <Field label="Landmark">
+                <input type="text" placeholder="e.g. Near Whitefield Police Station" value={form.landmark || ''}
+                  onChange={e => sf('landmark', e.target.value)} className={inp} />
+              </Field>
+              <Field label="Google Maps Link">
+                <input type="text" placeholder="https://www.google.com/maps/place/…" value={form.mapLink || ''}
+                  onChange={e => sf('mapLink', e.target.value)} className={inp} />
+                {(() => {
+                  const src = getMapEmbedSrc({ mapEmbed: form.mapLink, address: `${form.name} ${form.location}`.trim() });
+                  return form.mapLink && src ? (
+                    <div className="mt-2 border border-gray-200 overflow-hidden">
+                      <iframe src={src} title="Map preview" width="100%" height="170" style={{ border: 0, display: 'block' }} loading="lazy" />
+                    </div>
+                  ) : null;
+                })()}
+              </Field>
+              <label className="flex items-center gap-3 cursor-pointer select-none">
+                <div
+                  className={`w-10 h-5 rounded-full transition-colors duration-200 relative shrink-0 ${form.featured ? 'bg-[#c9a84c]' : 'bg-gray-200'}`}
+                  onClick={() => sf('featured', !form.featured)}
+                >
+                  <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all duration-200 ${form.featured ? 'left-5' : 'left-0.5'}`} />
+                </div>
+                <span className="text-gray-500 text-sm">Mark as Featured (shown first on the home page)</span>
+              </label>
+            </Section>
 
-            <Field label="Project Image">
-              <UploadZone
-                onFile={handleImageUpload}
-                uploading={uploading}
-                uploadErr={uploadErr}
-                currentValue={form.img}
-                onRemove={() => sf('img', '')}
-              />
-            </Field>
+            {/* 2 ── Builder */}
+            <Section n={2} title="Builder">
+              <Field label="Builder Name">
+                <input type="text" list="builder-options" placeholder="e.g. Prestige Group" value={form.developer}
+                  onChange={e => sf('developer', e.target.value)} className={inp} />
+                <datalist id="builder-options">
+                  {[...new Set(projects.map(p => (p.developer || '').trim()).filter(Boolean))].map(b => <option key={b} value={b} />)}
+                </datalist>
+                <p className="text-gray-400 text-xs mt-1">Pick an existing builder so all their projects group together.</p>
+              </Field>
+              <Field label="Builder Logo">
+                <div className="flex items-center gap-3">
+                  <div className="w-16 h-16 shrink-0 border border-gray-200 bg-white flex items-center justify-center overflow-hidden">
+                    {form.builderLogo
+                      ? <img src={form.builderLogo} alt="" className="w-full h-full object-contain p-1" />
+                      : <MdImage className="text-gray-300 text-2xl" />}
+                  </div>
+                  <label className="flex items-center gap-1 px-3 py-2 border border-gray-300 text-gray-500 text-xs font-bold uppercase hover:border-[#c9a84c] hover:text-[#c9a84c] cursor-pointer">
+                    {mediaBusy === 'logo' ? <AiOutlineLoading3Quarters className="animate-spin" /> : <MdUpload />}
+                    {form.builderLogo ? 'Replace' : 'Upload logo'}
+                    <input type="file" accept="image/*" className="hidden"
+                      onChange={e => { const files = e.target.files; uploadMany(files, 'logo', url => sf('builderLogo', url)); e.target.value = ''; }} />
+                  </label>
+                  {!form.builderLogo && (() => {
+                    // Reuse a logo already uploaded for the same builder
+                    const dev = (form.developer || '').trim().toLowerCase();
+                    const existing = dev && projects.find(x => (x.developer || '').trim().toLowerCase() === dev && x.builderLogo)?.builderLogo;
+                    return existing ? (
+                      <button type="button" onClick={() => sf('builderLogo', existing)} className="text-[#c9a84c] text-xs font-bold underline">
+                        Use saved logo
+                      </button>
+                    ) : null;
+                  })()}
+                  {form.builderLogo && (
+                    <button type="button" onClick={() => sf('builderLogo', '')} className="text-gray-400 hover:text-red-500 text-xs underline">Remove</button>
+                  )}
+                </div>
+              </Field>
+            </Section>
 
-            {/* More photos (photo slider on the list, gallery on the project page) */}
-            <Field label={`More Photos (${form.gallery.length})`}>
-              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-                {form.gallery.map((url, i) => (
-                  <div key={url + i} className="relative aspect-[4/3] border border-gray-200 bg-gray-50 overflow-hidden group">
-                    <img src={url} alt="" className="w-full h-full object-cover" onError={e => { e.target.style.opacity = 0.2; }} />
-                    <span className="absolute top-1 left-1 bg-black/60 text-white text-[10px] font-bold px-1.5 py-0.5">{i + 2}</span>
-                    <div className="absolute inset-x-0 bottom-0 flex opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button type="button" title="Use as the main image"
-                        onClick={() => setForm(f => {
-                          const next = f.gallery.filter((_, idx) => idx !== i);
-                          return { ...f, img: url, gallery: f.img ? [f.img, ...next] : next };
-                        })}
-                        className="flex-1 bg-black/70 text-white text-[10px] font-bold uppercase py-1 hover:bg-[#c9a84c]">Main</button>
-                      <button type="button" title="Remove photo"
-                        onClick={() => sf('gallery', form.gallery.filter((_, idx) => idx !== i))}
-                        className="w-7 bg-black/70 text-white flex items-center justify-center hover:bg-red-600"><MdClose /></button>
+            {/* 3 ── Images */}
+            <Section n={3} title="Project Images">
+              <Field label="Main Image">
+                <UploadZone
+                  onFile={handleImageUpload}
+                  uploading={uploading}
+                  uploadErr={uploadErr}
+                  currentValue={form.img}
+                  onRemove={() => sf('img', '')}
+                />
+              </Field>
+              <Field label={`More Photos (${form.gallery.length})`}>
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                  {form.gallery.map((url, i) => (
+                    <div key={url + i} className="relative aspect-[4/3] border border-gray-200 bg-gray-50 overflow-hidden group">
+                      <img src={url} alt="" className="w-full h-full object-cover" onError={e => { e.target.style.opacity = 0.2; }} />
+                      <span className="absolute top-1 left-1 bg-black/60 text-white text-[10px] font-bold px-1.5 py-0.5">{i + 2}</span>
+                      <div className="absolute inset-x-0 bottom-0 flex opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button type="button" title="Use as the main image"
+                          onClick={() => setForm(f => {
+                            const next = f.gallery.filter((_, idx) => idx !== i);
+                            return { ...f, img: url, gallery: f.img ? [f.img, ...next] : next };
+                          })}
+                          className="flex-1 bg-black/70 text-white text-[10px] font-bold uppercase py-1 hover:bg-[#c9a84c]">Main</button>
+                        <button type="button" title="Remove photo"
+                          onClick={() => sf('gallery', form.gallery.filter((_, idx) => idx !== i))}
+                          className="w-7 bg-black/70 text-white flex items-center justify-center hover:bg-red-600"><MdClose /></button>
+                      </div>
+                    </div>
+                  ))}
+                  <label className="aspect-[4/3] border-2 border-dashed border-gray-300 flex flex-col items-center justify-center gap-1 text-gray-400 hover:border-[#c9a84c] hover:text-[#c9a84c] cursor-pointer text-xs text-center px-1">
+                    {mediaBusy === 'gallery' ? <AiOutlineLoading3Quarters className="animate-spin text-lg" /> : <MdAdd className="text-xl" />}
+                    {mediaBusy === 'gallery' ? 'Uploading…' : 'Add photos'}
+                    <input type="file" accept="image/*" multiple className="hidden"
+                      onChange={e => { const files = e.target.files; uploadMany(files, 'gallery', url => setForm(f => ({ ...f, gallery: [...f.gallery, url] }))); e.target.value = ''; }} />
+                  </label>
+                </div>
+                <p className="text-gray-400 text-xs mt-1.5">Select several photos at once. They appear in the card slider and the project page gallery.</p>
+              </Field>
+              {mediaErr && (
+                <p className="text-red-400 text-xs flex items-center gap-1.5"><MdErrorOutline className="w-3.5 h-3.5" />{mediaErr}</p>
+              )}
+            </Section>
+
+            {/* 4 ── Pricing and project facts */}
+            <Section n={4} title="Pricing & Project Facts">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Field label="Price *">
+                  <input type="text" placeholder="₹2.04 Cr onwards" value={form.price}
+                    onChange={e => sf('price', e.target.value)} className={inp} />
+                </Field>
+                <Field label="Base Price / Sq.ft">
+                  <input type="text" placeholder="₹9,492" value={form.pricePerSqft}
+                    onChange={e => sf('pricePerSqft', e.target.value)} className={inp} />
+                </Field>
+                <Field label="Saleable Area">
+                  <input type="text" placeholder="1670 – 1785 sq.ft" value={form.area}
+                    onChange={e => sf('area', e.target.value)} className={inp} />
+                </Field>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Field label="Land Parcel">
+                  <input type="text" placeholder="11 Acres" value={form.totalArea}
+                    onChange={e => sf('totalArea', e.target.value)} className={inp} />
+                </Field>
+                <Field label="Towers">
+                  <input type="text" placeholder="7 (3 Phases)" value={form.towers || ''}
+                    onChange={e => sf('towers', e.target.value)} className={inp} />
+                </Field>
+                <Field label="No. of Units">
+                  <input type="text" placeholder="900+" value={form.units}
+                    onChange={e => sf('units', e.target.value)} className={inp} />
+                </Field>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label="Possession">
+                  <input type="text" placeholder="Oct 2028 – Apr 2029" value={form.possession}
+                    onChange={e => sf('possession', e.target.value)} className={inp} />
+                </Field>
+                <Field label="Availability">
+                  <input type="text" placeholder="280+ units available" value={form.availability || ''}
+                    onChange={e => sf('availability', e.target.value)} className={inp} />
+                </Field>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Field label="RERA Number">
+                  <input type="text" placeholder="PRM/KA/RERA/…" value={form.rera}
+                    onChange={e => sf('rera', e.target.value)} className={inp} />
+                </Field>
+                <Field label="Approval">
+                  <input type="text" list="approval-options" placeholder="BBMP" value={form.approval || ''}
+                    onChange={e => sf('approval', e.target.value)} className={inp} />
+                  <datalist id="approval-options">
+                    {['BBMP', 'BDA', 'BMRDA', 'BIAPPA', 'DTCP', 'KIADB'].map(o => <option key={o} value={o} />)}
+                  </datalist>
+                </Field>
+                <Field label="Katha">
+                  <select value={form.katha || ''} onChange={e => sf('katha', e.target.value)} className={sel}>
+                    <option value="">Not set</option>
+                    {['A Katha', 'B Katha', 'E Katha', 'No Katha'].map(o => <option key={o}>{o}</option>)}
+                  </select>
+                </Field>
+              </div>
+            </Section>
+
+            {/* 5 ── Configurations */}
+            <Section n={5} title="Project Configurations">
+              <p className="text-gray-400 text-xs -mt-1">One row for each unit type, with its size, price and floor plan.</p>
+              <div className="space-y-2">
+                {form.configs.map((c, i) => (
+                  <div key={i} className="flex gap-3 border border-gray-200 bg-gray-50/60 p-3">
+                    <label className="relative w-20 h-20 shrink-0 border border-dashed border-gray-300 bg-white flex flex-col items-center justify-center text-gray-400 hover:border-[#c9a84c] hover:text-[#c9a84c] cursor-pointer overflow-hidden text-[10px] text-center">
+                      {c.img
+                        ? <img src={c.img} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                        : <>{mediaBusy === `cfg${i}` ? <AiOutlineLoading3Quarters className="animate-spin text-lg" /> : <MdImage className="text-xl" />}Floor plan</>}
+                      <input type="file" accept="image/*" className="hidden"
+                        onChange={e => { const files = e.target.files; uploadMany(files, `cfg${i}`, url => setConfig(i, 'img', url)); e.target.value = ''; }} />
+                    </label>
+                    <div className="flex-1 min-w-0 space-y-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input type="text" placeholder="Unit type (3 BHK)" value={c.bhk}
+                          onChange={e => setConfig(i, 'bhk', e.target.value)} className={inp} />
+                        <input type="text" placeholder="Size (1670 sq.ft)" value={c.size}
+                          onChange={e => setConfig(i, 'size', e.target.value)} className={inp} />
+                        <input type="text" placeholder="Price (₹2.04 Cr)" value={c.price}
+                          onChange={e => setConfig(i, 'price', e.target.value)} className={inp} />
+                      </div>
+                      <div className="flex items-center gap-3">
+                        {c.img && (
+                          <button type="button" onClick={() => setConfig(i, 'img', '')}
+                            className="text-gray-400 hover:text-red-500 text-xs underline">Remove floor plan</button>
+                        )}
+                        <button type="button" onClick={() => removeConfig(i)}
+                          className="ml-auto flex items-center gap-1 text-gray-400 hover:text-red-500 text-xs font-bold uppercase">
+                          <MdDelete className="text-base" /> Remove row
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}
-                <label className="aspect-[4/3] border-2 border-dashed border-gray-300 flex flex-col items-center justify-center gap-1 text-gray-400 hover:border-[#c9a84c] hover:text-[#c9a84c] cursor-pointer text-xs text-center px-1">
-                  {mediaBusy === 'gallery' ? <AiOutlineLoading3Quarters className="animate-spin text-lg" /> : <MdAdd className="text-xl" />}
-                  {mediaBusy === 'gallery' ? 'Uploading…' : 'Add photos'}
-                  <input type="file" accept="image/*" multiple className="hidden"
-                    onChange={e => { const files = e.target.files; uploadMany(files, 'gallery', url => setForm(f => ({ ...f, gallery: [...f.gallery, url] }))); e.target.value = ''; }} />
-                </label>
+                <button type="button" onClick={addConfig}
+                  className="flex items-center gap-1 text-[#c9a84c] text-xs font-bold tracking-widest uppercase hover:underline">
+                  <MdAdd className="text-base" /> Add Configuration
+                </button>
               </div>
-              <p className="text-gray-400 text-xs mt-1.5">Select several photos at once. They show in the photo slider on the project card and in the gallery on the project page.</p>
-            </Field>
+            </Section>
 
-            <Field label="Short Description">
-              <textarea rows={2} placeholder="Brief description shown on project cards…" value={form.desc}
-                onChange={e => sf('desc', e.target.value)} className={`${inp} resize-none`} />
-            </Field>
+            {/* 6 ── USPs and amenities */}
+            <Section n={6} title="USPs & Amenities">
+              <Field label="USPs / Highlights (one per line)">
+                <textarea rows={4} placeholder={'Carpet area efficiency of 73%\nNo common walls\nNear Orion Mall'}
+                  value={form.highlightsText} onChange={e => sf('highlightsText', e.target.value)} className={`${inp} resize-y`} />
+              </Field>
+              <Field label="Amenities (comma separated)">
+                <input type="text" placeholder="Swimming Pool, Gym, Clubhouse, Kids Play Area" value={form.amenitiesText}
+                  onChange={e => sf('amenitiesText', e.target.value)} className={inp} />
+              </Field>
+              <Field label="Location & Connectivity (one per line, Place - Distance)">
+                <textarea rows={3} placeholder={'Kempegowda Airport - 25 km\nManyata Tech Park - 12 km'}
+                  value={form.nearbyText} onChange={e => sf('nearbyText', e.target.value)} className={`${inp} resize-y`} />
+              </Field>
+            </Section>
 
-            {/* Project details page */}
-            <div className="border-t border-gray-200 pt-4">
-              <p className="text-[#c9a84c] text-xs font-bold tracking-widest uppercase mb-3">Project Page Details (optional)</p>
-              <div className="space-y-4">
-
-                <Field label="About the Project">
-                  <textarea rows={5} placeholder="Full description shown in the About section. Leave a blank line between paragraphs."
-                    value={form.about} onChange={e => sf('about', e.target.value)} className={`${inp} resize-y`} />
-                </Field>
-                <Field label="Why Consider This Project (one point per line)">
-                  <textarea rows={3} placeholder={'Signature "bungalow in the sky" concept\n25,000 sq.ft clubhouse'}
-                    value={form.whyText} onChange={e => sf('whyText', e.target.value)} className={`${inp} resize-y`} />
-                </Field>
-                <Field label="Amenities (comma separated)">
-                  <input type="text" placeholder="Swimming Pool, Gym, Clubhouse, Kids Play Area" value={form.amenitiesText}
-                    onChange={e => sf('amenitiesText', e.target.value)} className={inp} />
-                </Field>
-                <Field label="Location & Connectivity (one per line, Place - Distance)">
-                  <textarea rows={3} placeholder={'Kempegowda Airport - 25 km\nManyata Tech Park - 12 km'}
-                    value={form.nearbyText} onChange={e => sf('nearbyText', e.target.value)} className={`${inp} resize-y`} />
-                </Field>
-
-                {/* Video */}
-                <Field label="Video (YouTube link or upload)">
-                  <div className="flex gap-2">
-                    <input type="text" placeholder="https://www.youtube.com/watch?v=..." value={form.video}
-                      onChange={e => sf('video', e.target.value)} className={inp} />
-                    <label className="shrink-0 flex items-center gap-1 px-3 border border-gray-300 text-gray-500 text-xs font-bold uppercase hover:border-[#c9a84c] hover:text-[#c9a84c] cursor-pointer">
-                      {mediaBusy === 'video' ? <AiOutlineLoading3Quarters className="animate-spin" /> : <MdUpload />}
-                      Upload
-                      <input type="file" accept="video/*" className="hidden"
-                        onChange={e => { const files = e.target.files; uploadMany(files, 'video', url => sf('video', url)); e.target.value = ''; }} />
-                    </label>
+            {/* 7 ── Project page content */}
+            <Section n={7} title="Project Page Content (optional)">
+              <Field label="About the Project">
+                <textarea rows={5} placeholder="Full description shown in the About section. Leave a blank line between paragraphs."
+                  value={form.about} onChange={e => sf('about', e.target.value)} className={`${inp} resize-y`} />
+              </Field>
+              <Field label="Why Consider This Project (one point per line)">
+                <textarea rows={3} placeholder={'Signature "bungalow in the sky" concept\n25,000 sq.ft clubhouse'}
+                  value={form.whyText} onChange={e => sf('whyText', e.target.value)} className={`${inp} resize-y`} />
+              </Field>
+              <Field label="Video (YouTube link or upload)">
+                <div className="flex gap-2">
+                  <input type="text" placeholder="https://www.youtube.com/watch?v=..." value={form.video}
+                    onChange={e => sf('video', e.target.value)} className={inp} />
+                  <label className="shrink-0 flex items-center gap-1 px-3 border border-gray-300 text-gray-500 text-xs font-bold uppercase hover:border-[#c9a84c] hover:text-[#c9a84c] cursor-pointer">
+                    {mediaBusy === 'video' ? <AiOutlineLoading3Quarters className="animate-spin" /> : <MdUpload />}
+                    Upload
+                    <input type="file" accept="video/*" className="hidden"
+                      onChange={e => { const files = e.target.files; uploadMany(files, 'video', url => sf('video', url)); e.target.value = ''; }} />
+                  </label>
+                </div>
+              </Field>
+              <Field label="Brochure (PDF)">
+                {form.brochure ? (
+                  <div className="flex items-center gap-3 bg-gray-50 border border-gray-200 px-3 py-2.5">
+                    <span className="w-9 h-9 shrink-0 bg-red-50 text-red-500 text-[10px] font-black flex items-center justify-center">PDF</span>
+                    <a href={form.brochure} target="_blank" rel="noopener noreferrer" className="flex-1 min-w-0 text-xs text-gray-700 truncate underline">{form.brochure}</a>
+                    <button type="button" onClick={() => sf('brochure', '')} title="Remove"
+                      className="w-7 h-7 flex items-center justify-center text-gray-400 hover:text-red-500 border border-gray-200"><MdClose /></button>
                   </div>
-                </Field>
-
-                {/* Brochure */}
-                <Field label="Brochure (PDF)">
-                  {form.brochure ? (
-                    <div className="flex items-center gap-3 bg-gray-50 border border-gray-200 px-3 py-2.5">
-                      <span className="w-9 h-9 shrink-0 bg-red-50 text-red-500 text-[10px] font-black flex items-center justify-center">PDF</span>
-                      <a href={form.brochure} target="_blank" rel="noopener noreferrer" className="flex-1 min-w-0 text-xs text-gray-700 truncate underline">{form.brochure}</a>
-                      <button type="button" onClick={() => sf('brochure', '')} title="Remove"
-                        className="w-7 h-7 flex items-center justify-center text-gray-400 hover:text-red-500 border border-gray-200"><MdClose /></button>
-                    </div>
-                  ) : (
-                    <label className="flex items-center justify-center gap-2 border-2 border-dashed border-gray-300 py-4 text-gray-500 text-xs font-semibold hover:border-[#c9a84c] hover:text-[#c9a84c] cursor-pointer">
-                      {mediaBusy === 'pdf' ? <AiOutlineLoading3Quarters className="animate-spin" /> : <MdUpload className="text-lg" />}
-                      {mediaBusy === 'pdf' ? 'Uploading…' : 'Upload brochure PDF (max 10 MB)'}
-                      <input type="file" accept="application/pdf" className="hidden"
-                        onChange={e => { const files = e.target.files; uploadMany(files, 'pdf', url => sf('brochure', url)); e.target.value = ''; }} />
-                    </label>
-                  )}
-                </Field>
-
-                {mediaErr && (
-                  <p className="text-red-400 text-xs flex items-center gap-1.5"><MdErrorOutline className="w-3.5 h-3.5" />{mediaErr}</p>
+                ) : (
+                  <label className="flex items-center justify-center gap-2 border-2 border-dashed border-gray-300 py-4 text-gray-500 text-xs font-semibold hover:border-[#c9a84c] hover:text-[#c9a84c] cursor-pointer">
+                    {mediaBusy === 'pdf' ? <AiOutlineLoading3Quarters className="animate-spin" /> : <MdUpload className="text-lg" />}
+                    {mediaBusy === 'pdf' ? 'Uploading…' : 'Upload brochure PDF (max 10 MB)'}
+                    <input type="file" accept="application/pdf" className="hidden"
+                      onChange={e => { const files = e.target.files; uploadMany(files, 'pdf', url => sf('brochure', url)); e.target.value = ''; }} />
+                  </label>
                 )}
-              </div>
-            </div>
-
-            <label className="flex items-center gap-3 cursor-pointer select-none">
-              <div
-                className={`w-10 h-5 rounded-full transition-colors duration-200 relative shrink-0 ${form.featured ? 'bg-[#c9a84c]' : 'bg-gray-200'}`}
-                onClick={() => sf('featured', !form.featured)}
-              >
-                <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all duration-200 ${form.featured ? 'left-5' : 'left-0.5'}`} />
-              </div>
-              <span className="text-gray-500 text-sm">Mark as Featured</span>
-            </label>
+              </Field>
+            </Section>
           </div>
         </Modal>
+      )}
+
+      {importData && (
+        <ImportModal
+          data={importData}
+          busy={importBusy}
+          result={importResult}
+          onConfirm={runImport}
+          onClose={() => { if (!importBusy) { setImportData(null); setImportResult(null); } }}
+        />
       )}
 
       {deleteId && (

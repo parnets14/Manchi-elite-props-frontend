@@ -72,7 +72,13 @@ export function DataProvider({ children }) {
     const fetchAll = async () => {
       // Public resources — always fetch
       const publicFetches = [
-        { key: 'projects',     fn: projectsAPI.getAll,     set: setProjects     },
+        {
+          key: 'projects', fn: projectsAPI.getAll,
+          // Upload order: the first project added is shown first
+          set: (list) => setProjects(Array.isArray(list)
+            ? [...list].sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0))
+            : list),
+        },
         { key: 'testimonials', fn: testimonialsAPI.getAll, set: setTestimonials },
         { key: 'blogs',        fn: blogsAPI.getAll,        set: setBlogs        },
         { key: 'banner',       fn: bannerAPI.get,          set: setBanner       },
@@ -122,7 +128,7 @@ export function DataProvider({ children }) {
   // ── Projects ──────────────────────────────────────────────────────────────
   const addProject = useCallback(async (data) => {
     const res = await projectsAPI.create(data);
-    setProjects(p => [norm(res.data.data), ...p]);
+    setProjects(p => [...p, norm(res.data.data)]); // newest goes last (upload order)
     return res.data.data;
   }, []);
 

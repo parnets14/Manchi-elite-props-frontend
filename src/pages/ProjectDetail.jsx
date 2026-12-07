@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useData } from '../admin/context/DataContext';
 import { projectsAPI } from '../services/api';
+import { WHATSAPP_NUMBER } from '../utils/whatsapp';
 import { getMapEmbedSrc } from '../utils/contactUtils';
 import CallBackModal from '../components/CallBackModal';
 import FloorPlansPricing from '../components/FloorPlansPricing';
@@ -275,7 +276,7 @@ export default function ProjectDetail() {
   const bhkText = bhkSummary(configs) || p.bedrooms || '';
   const why = p.whyConsider || [];
   const aboutParas = (p.about || p.desc || '').split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
-  const hasWa = !!digitsOnly(contact?.whatsapp);
+  const hasWa = !!digitsOnly(WHATSAPP_NUMBER);
 
   const summary = [
     p.totalArea && `The project covers ${p.totalArea}`,
@@ -332,9 +333,9 @@ export default function ProjectDetail() {
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <p className="hidden md:block font-bold text-gray-900 mr-2">{priceText}</p>
-              <button onClick={() => setCallBack(true)} className="hidden sm:flex items-center gap-1.5 bg-gold-gradient text-white text-xs font-bold px-4 py-2 rounded-md">
+              <Link to={`/contact?project=${encodeURIComponent(p.name)}`} className="hidden sm:flex items-center gap-1.5 bg-gold-gradient text-white text-xs font-bold px-4 py-2 rounded-md">
                 <MdPhoneInTalk className="w-4 h-4" /> Get a Call Back
-              </button>
+              </Link>
             </div>
           </div>
           <nav className="flex gap-6 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -503,6 +504,24 @@ export default function ProjectDetail() {
                   </div>
                 ))}
               </div>
+
+              {/* Extra facts (shown only when filled in) */}
+              {(() => {
+                const more = [
+                  ['Towers', p.towers], ['Availability', p.availability], ['Approval', p.approval],
+                  ['Katha', p.katha], ['Landmark', p.landmark],
+                ].filter(([, v]) => v);
+                return more.length ? (
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-3 pt-4 mt-4 border-t border-gray-200">
+                    {more.map(([label, value]) => (
+                      <div key={label} className="min-w-0 leading-snug">
+                        <p className="text-gray-600 text-xs">{label}</p>
+                        <p className="text-gray-900 font-bold text-sm">{value}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : null;
+              })()}
             </div>
 
             <div className="flex flex-col gap-3">
@@ -529,15 +548,15 @@ export default function ProjectDetail() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 {hasWa && (
-                  <a href={whatsappUrl(contact.whatsapp, p)} target="_blank" rel="noopener noreferrer"
+                  <a href={whatsappUrl(WHATSAPP_NUMBER, p)} target="_blank" rel="noopener noreferrer"
                     className="flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1ebe5b] text-white font-bold text-sm py-3 rounded-md">
                     <FaWhatsapp className="w-4 h-4" /> WhatsApp
                   </a>
                 )}
-                <button onClick={() => setCallBack(true)}
+                <Link to={`/contact?project=${encodeURIComponent(p.name)}`}
                   className={`flex items-center justify-center gap-2 bg-gold-gradient text-white font-bold text-sm py-3 rounded-md hover:opacity-90 ${hasWa ? '' : 'col-span-2'}`}>
                   <MdPhoneInTalk className="w-4 h-4" /> Get a Call Back
-                </button>
+                </Link>
                 {p.brochure && (
                   <button onClick={() => setCallBack('brochure')}
                     className="col-span-2 flex items-center justify-center gap-2 bg-white border border-gray-900 text-gray-900 font-bold text-sm py-3 rounded-md hover:bg-gray-900 hover:text-white transition-colors">

@@ -1,6 +1,6 @@
 import { FaWhatsapp } from 'react-icons/fa';
 
-const WHATSAPP_NUMBER = '919999999999'; // Replace with actual number (country code + digits, no +)
+import { WHATSAPP_NUMBER } from '../utils/whatsapp';
 const WHATSAPP_MESSAGE = 'Hello! I am interested in your properties.';
 
 export default function WhatsAppButton() {

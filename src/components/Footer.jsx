@@ -40,6 +40,7 @@ const socials = [
   },
   {
     label: 'YouTube',
+    href: 'https://youtube.com/@manchieliteprops?si=58QZzAGYDc7L7GS3',
     icon: <FaYoutube className="w-3.5 h-3.5" />,
   },
 ];

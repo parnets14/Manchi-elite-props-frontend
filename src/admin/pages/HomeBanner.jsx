@@ -53,7 +53,7 @@ function UploadZone({ onFile, uploading, uploadErr, currentValue, onRemove }) {
 
       {currentValue && (
         <div className="flex items-center gap-3 bg-gray-50 border border-gray-200 px-3 py-2.5">
-          <img src={currentValue.startsWith('/uploads') ? `https://manchieliteprops.com${currentValue}` : currentValue}
+          <img src={currentValue.startsWith('/uploads') ? `${currentValue}` : currentValue}
             alt="" className="w-14 h-10 object-cover shrink-0" onError={e => { e.target.style.display='none'; }} />
           <div className="flex-1 min-w-0">
             <p className="text-xs font-semibold text-gray-800 flex items-center gap-1"><MdImage className="text-[#c9a84c]" /> Image set</p>
@@ -241,7 +241,7 @@ function BannerTab() {
                 <div className="flex items-center gap-3 bg-gray-50 border border-gray-200 px-3 py-2.5 mt-2">
                   {isVideo(form.bgImage)
                     ? <video src={form.bgImage} muted playsInline className="w-14 h-10 object-cover shrink-0" />
-                    : <img src={form.bgImage.startsWith('/uploads') ? `https://manchieliteprops.com${form.bgImage}` : form.bgImage}
+                    : <img src={form.bgImage.startsWith('/uploads') ? `${form.bgImage}` : form.bgImage}
                         alt="" className="w-14 h-10 object-cover shrink-0" onError={e => { e.target.style.display='none'; }} />}
                   <p className="flex-1 text-xs font-semibold text-gray-800 flex items-center gap-1">{isVideo(form.bgImage) ? <><MdOutlineVideocam className="text-[#c9a84c]" /> Video</> : <><MdImage className="text-[#c9a84c]" /> Image</>} set</p>
                   <button type="button" onClick={() => sf('bgImage', '')}
@@ -392,7 +392,7 @@ function AboutTab() {
           <div className="relative">
             <img
               src={settings.aboutImg
-                ? (settings.aboutImg.startsWith('/uploads') ? `https://manchieliteprops.com${settings.aboutImg}` : settings.aboutImg)
+                ? (settings.aboutImg.startsWith('/uploads') ? `${settings.aboutImg}` : settings.aboutImg)
                 : 'https://images.unsplash.com/photo-1560520653-9e0e4c89eb11?w=600&q=80'}
               alt="" className="w-full h-44 object-cover" />
             {(settings.aboutBadgeNum || settings.aboutBadgeText) && (

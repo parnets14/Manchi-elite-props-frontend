@@ -311,7 +311,7 @@ export default function AdminBlogs() {
         {blogs.map(b => (
           <div key={b.id} className="bg-white border border-gray-200 p-4">
             <div className="flex items-start gap-3 mb-2">
-              {b.img && <img src={b.img.startsWith('/uploads') ? `https://manchieliteprops.com${b.img}` : b.img} alt="" className="w-12 h-12 object-cover shrink-0 opacity-80" />}
+              {b.img && <img src={b.img.startsWith('/uploads') ? `${b.img}` : b.img} alt="" className="w-12 h-12 object-cover shrink-0 opacity-80" />}
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 mb-0.5">
                   {b.featured && <MdStar className="text-[#c9a84c] text-xs" />}
@@ -438,7 +438,7 @@ export default function AdminBlogs() {
                 {form.img ? (
                   <div className="relative group border border-gray-300 overflow-hidden">
                     <img
-                      src={form.img.startsWith('/uploads') ? `https://manchieliteprops.com${form.img}` : form.img}
+                      src={form.img.startsWith('/uploads') ? `${form.img}` : form.img}
                       alt="Cover preview" className="w-full h-40 object-cover"
                       onError={e => { e.target.style.display = 'none'; }} />
                     <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">

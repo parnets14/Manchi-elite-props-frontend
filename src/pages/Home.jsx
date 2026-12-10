@@ -128,7 +128,7 @@ export default function Home() {
               <div className="relative bg-white border border-gray-200 p-2 shadow-sm">
                 <img
                   src={settings.aboutImg
-                    ? (settings.aboutImg.startsWith('/uploads') ? `https://manchieliteprops.com${settings.aboutImg}` : settings.aboutImg)
+                    ? (settings.aboutImg.startsWith('/uploads') ? `${settings.aboutImg}` : settings.aboutImg)
                     : 'https://images.unsplash.com/photo-1560520653-9e0e4c89eb11?w=900&q=90'}
                   alt="About Manchi Elite Props"
                   className="w-full h-[460px] object-cover" />

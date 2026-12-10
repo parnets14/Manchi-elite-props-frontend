@@ -1,8 +1,9 @@
 import { useState, useRef } from 'react';
 import { useData } from '../context/DataContext';
 import { bannerAPI, uploadAPI } from '../../services/api';
-import { MdUpload, MdClose, MdImage, MdAdd, MdEdit, MdDelete, MdCheck, MdOutlineWebAsset, MdOutlineGroups, MdOutlineVideocam } from 'react-icons/md';
+import { MdUpload, MdClose, MdImage, MdAdd, MdEdit, MdDelete, MdCheck, MdOutlineWebAsset, MdOutlineGroups, MdOutlineVideocam, MdOutlineMiscellaneousServices } from 'react-icons/md';
 import { AiOutlineLoading3Quarters } from 'react-icons/ai';
+import ServicesTab from './ServicesTab';
 
 const inp = "w-full bg-gray-50 border border-gray-300 text-gray-900 placeholder-gray-400 px-4 py-2.5 outline-none focus:border-[#c9a84c] text-sm transition-colors";
 
@@ -52,7 +53,7 @@ function UploadZone({ onFile, uploading, uploadErr, currentValue, onRemove }) {
 
       {currentValue && (
         <div className="flex items-center gap-3 bg-gray-50 border border-gray-200 px-3 py-2.5">
-          <img src={currentValue.startsWith('/uploads') ? `https://manchi-elite-props-backend.onrender.com${currentValue}` : currentValue}
+          <img src={currentValue.startsWith('/uploads') ? `https://manchieliteprops.com${currentValue}` : currentValue}
             alt="" className="w-14 h-10 object-cover shrink-0" onError={e => { e.target.style.display='none'; }} />
           <div className="flex-1 min-w-0">
             <p className="text-xs font-semibold text-gray-800 flex items-center gap-1"><MdImage className="text-[#c9a84c]" /> Image set</p>
@@ -240,7 +241,7 @@ function BannerTab() {
                 <div className="flex items-center gap-3 bg-gray-50 border border-gray-200 px-3 py-2.5 mt-2">
                   {isVideo(form.bgImage)
                     ? <video src={form.bgImage} muted playsInline className="w-14 h-10 object-cover shrink-0" />
-                    : <img src={form.bgImage.startsWith('/uploads') ? `https://manchi-elite-props-backend.onrender.com${form.bgImage}` : form.bgImage}
+                    : <img src={form.bgImage.startsWith('/uploads') ? `https://manchieliteprops.com${form.bgImage}` : form.bgImage}
                         alt="" className="w-14 h-10 object-cover shrink-0" onError={e => { e.target.style.display='none'; }} />}
                   <p className="flex-1 text-xs font-semibold text-gray-800 flex items-center gap-1">{isVideo(form.bgImage) ? <><MdOutlineVideocam className="text-[#c9a84c]" /> Video</> : <><MdImage className="text-[#c9a84c]" /> Image</>} set</p>
                   <button type="button" onClick={() => sf('bgImage', '')}
@@ -391,7 +392,7 @@ function AboutTab() {
           <div className="relative">
             <img
               src={settings.aboutImg
-                ? (settings.aboutImg.startsWith('/uploads') ? `https://manchi-elite-props-backend.onrender.com${settings.aboutImg}` : settings.aboutImg)
+                ? (settings.aboutImg.startsWith('/uploads') ? `https://manchieliteprops.com${settings.aboutImg}` : settings.aboutImg)
                 : 'https://images.unsplash.com/photo-1560520653-9e0e4c89eb11?w=600&q=80'}
               alt="" className="w-full h-44 object-cover" />
             {(settings.aboutBadgeNum || settings.aboutBadgeText) && (
@@ -560,13 +561,14 @@ export default function AdminHomeBanner() {
   const tabs = [
     { id: 'banner',  label: 'Banner',   icon: <MdOutlineWebAsset className="w-4 h-4" /> },
     { id: 'aboutus', label: 'About Us', icon: <MdOutlineGroups className="w-4 h-4" /> },
+    { id: 'services', label: 'Services', icon: <MdOutlineMiscellaneousServices className="w-4 h-4" /> },
   ];
 
   return (
     <div className="space-y-5 max-w-4xl">
       <div>
         <h2 className="font-heading text-xl font-bold text-gray-900">Homepage Content</h2>
-        <p className="text-gray-400 text-sm mt-0.5">Manage the hero banner and About Us section.</p>
+        <p className="text-gray-400 text-sm mt-0.5">Manage the hero banner, About Us and Services sections.</p>
       </div>
 
       <div className="flex border-b border-gray-200">
@@ -582,6 +584,7 @@ export default function AdminHomeBanner() {
 
       {tab === 'banner'  && <BannerTab />}
       {tab === 'aboutus' && <AboutTab />}
+      {tab === 'services' && <ServicesTab />}
     </div>
   );
 }

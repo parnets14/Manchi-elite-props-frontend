@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { MdOutlineApartment } from 'react-icons/md';
+import { isVideoUrl } from '../utils/projectUtils';
 
 // Project image that falls back to a clean placeholder when the URL is empty or broken
 export default function ProjectImage({ src, alt = '', className = '', label = '' }) {
@@ -14,5 +15,6 @@ export default function ProjectImage({ src, alt = '', className = '', label = ''
     );
   }
 
+  if (isVideoUrl(src)) return <video src={src} muted loop playsInline autoPlay preload="metadata" onError={() => setFailed(true)} className={className} />;
   return <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} className={className} />;
 }

@@ -5,7 +5,7 @@ import { ABOUT_ICONS, getAboutIcon } from '../../utils/aboutIcons';
 import {
   MdAdd, MdEdit, MdDelete, MdClose, MdUpload, MdImage, MdArrowUpward, MdArrowDownward,
   MdRefresh, MdOutlineInfo, MdOutlineThumbUp,
-  MdOutlineGroups, MdErrorOutline, MdOpenInNew,
+  MdOutlineGroups, MdErrorOutline, MdOpenInNew, MdOutlineLocationOn,
 } from 'react-icons/md';
 import { AiOutlineLoading3Quarters } from 'react-icons/ai';
 
@@ -462,11 +462,22 @@ const TABS = [
         columns={[{ key: 'img', label: 'Photo', type: 'image' }, { key: 'name', label: 'Name', strong: true }, { key: 'role', label: 'Role' }, { key: 'bio', label: 'Bio', wide: true }]} />
     ),
   },
+  {
+    id: 'locations', label: 'Areas We Serve', icon: MdOutlineLocationOn,
+    render: () => (
+      <ListSection listKey="locations" title="Areas We Serve" singular="Area" description="Locations shown in the Our Coverage section."
+        fields={[
+          { key: 'area', label: 'Area Name', required: true, half: true, placeholder: 'e.g. Whitefield' },
+          { key: 'type', label: 'Tag', half: true, placeholder: 'e.g. IT Corridor' },
+        ]}
+        columns={[{ key: 'area', label: 'Area', strong: true }, { key: 'type', label: 'Tag' }]} />
+    ),
+  },
 ];
 
 /* ═══ Page ═══════════════════════════════════════════════════════════════════ */
 /* Short line under each menu item: shows how many entries a list has */
-const LIST_KEYS = { whyUs: 'whyUs', team: 'team' };
+const LIST_KEYS = { whyUs: 'whyUs', team: 'team', locations: 'locations' };
 
 export default function AdminAboutPage() {
   const { aboutPage, resetAboutPage, reloadAboutPage } = useData();

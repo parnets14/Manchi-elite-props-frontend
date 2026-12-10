@@ -32,9 +32,21 @@ export function bhkSummary(configs = []) {
 }
 
 // "Whitefield Road, Bangalore" → "Whitefield Road"
-export const localityOf = (location = '') => location.split(',')[0].trim();
-
-export const statusLabel = (s) => (s === 'Ongoing' ? 'Under Construction' : s);
+// Google Plus Codes ("4MWJ+QCR", "7J494MWJ+QCR") are skipped so the real place name is used:
+// "4MWJ+QCR, Kalkere, Bengaluru" → "Kalkere"
+const PLUS_CODE = /\b[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}\b/gi;
+// Door/unit/ward numbers ("Unit No. 05", "No. 71", "Ward 10") are not localities either.
+const NON_PLACE = /^(unit|no\.?|door|plot|flat|ward|survey|sy\.?|#)\b|^[\d\s./-]+$/i;
+const DIRECTION = /^(off|near|opp\.?|opposite|behind|beside|next to)\s+/i;
+const capitalize = (s) => s.replace(/(^|\s)([a-z])/g, (_, sp, c) => sp + c.toUpperCase());
+export const localityOf = (location = '') => {
+  const parts = location.split(/,|\s-\s/).map(p => p.replace(PLUS_CODE, '').trim()).filter(Boolean);
+  const places = parts.filter(p => !NON_PLACE.test(p));
+  // Prefer a plain place name over "Off ..." / "Near ..." directions
+  const place = places.find(p => !DIRECTION.test(p))
+    || (places[0] || parts[0] || location.trim()).replace(DIRECTION, '').trim();
+  return capitalize(place);
+};export const statusLabel = (s) => (s === 'Ongoing' ? 'Under Construction' : s);
 
 export const digitsOnly = (s = '') => s.replace(/\D/g, '');
 
@@ -55,3 +67,5 @@ export const youtubeThumb = (url = '') => {
   const m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/);
   return m ? `https://img.youtube.com/vi/${m[1]}/hqdefault.jpg` : '';
 };
+
+export const isVideoUrl = (u = '') => /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(u) || /^data:video\//.test(u);

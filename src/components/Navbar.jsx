@@ -8,7 +8,6 @@ const navLinks = [
   { label: 'About Us',   path: '/about' },
   { label: 'Projects',   path: '/projects' },
   { label: 'Blog',       path: '/blog' },
-  { label: 'Contact Us', path: '/contact' },
 ];
 
 export default function Navbar() {
@@ -80,12 +79,18 @@ export default function Navbar() {
           </ul>
 
           {/* CTA */}
-          <div className="hidden lg:block shrink-0">
+          <div className="hidden lg:flex items-center gap-3 shrink-0">
+            <Link
+              to="/lands"
+              className="inline-block border-2 border-gold text-gold font-heading font-black tracking-widest uppercase px-5 py-3 text-sm hover:bg-gold hover:text-white transition-all duration-300 whitespace-nowrap"
+            >
+              Land For Sale
+            </Link>
             <Link
               to="/contact"
               className="inline-block bg-gold-gradient text-white font-heading font-black tracking-widest uppercase px-8 py-3.5 text-sm hover:opacity-90 hover:scale-105 transition-all duration-300 shadow-lg shadow-gold/25 whitespace-nowrap"
             >
-              Free Consultation
+              Contact Us
             </Link>
           </div>
 
@@ -154,9 +159,13 @@ export default function Navbar() {
               <MdOutlinePhone className="w-4 h-4" />
               +91 98765 43210
             </a>
+            <Link to="/lands"
+              className="flex items-center justify-center w-full border border-gold text-gold font-heading font-bold tracking-widest uppercase py-3.5 text-sm hover:bg-gold/10 transition-colors">
+              Land For Sale
+            </Link>
             <Link to="/contact"
               className="flex items-center justify-center w-full bg-gold-gradient text-white font-heading font-bold tracking-widest uppercase py-3.5 text-sm hover:opacity-90 transition-opacity">
-              Book Free Consultation
+              Contact Us
             </Link>
           </div>
         </div>

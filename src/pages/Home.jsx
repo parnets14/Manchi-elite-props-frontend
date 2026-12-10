@@ -1,8 +1,10 @@
-﻿import { Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useData } from '../admin/context/DataContext';
-import { MdOutlineHome, MdOutlineBusinessCenter, MdOutlineLayers, MdOutlineSchedule, MdStar, MdOutlineSms, MdOutlineVerifiedUser, MdOutlineArrowForward, MdOutlineLocationOn, MdOutlinePaid, MdOutlineGroups, MdOutlinePublic, MdOutlineFavoriteBorder, MdVerified } from 'react-icons/md';
+import { MdOutlineHome, MdStar, MdOutlineSms, MdOutlineVerifiedUser, MdOutlineArrowForward, MdOutlineLocationOn, MdOutlinePaid, MdOutlineGroups, MdOutlinePublic, MdOutlineFavoriteBorder, MdVerified } from 'react-icons/md';
 import { RiDoubleQuotesL } from 'react-icons/ri';
 import HotSellingProjects from '../components/HotSellingProjects';
+import logo from '../assets/logo-trim.png';
+import { ServiceIcon, DEFAULT_SERVICES } from '../utils/serviceIcons';
 
 const stats = [
   { value: '500+', label: 'Happy Clients' },
@@ -11,28 +13,7 @@ const stats = [
   { value: '50+',  label: 'Expert Agents' },
 ];
 
-const services = [
-  {
-    icon: <MdOutlineHome className="w-8 h-8" />,
-    title: 'Residential Properties',
-    desc: 'Luxury apartments, villas, and gated communities curated for elevated living.',
-  },
-  {
-    icon: <MdOutlineBusinessCenter className="w-8 h-8" />,
-    title: 'Commercial Spaces',
-    desc: 'Premium office spaces, retail outlets, and business parks in prime locations.',
-  },
-  {
-    icon: <MdOutlineLayers className="w-8 h-8" />,
-    title: 'Plot & Land Deals',
-    desc: 'Strategic plot investments in high-growth corridors with clear titles.',
-  },
-  {
-    icon: <MdOutlineSchedule className="w-8 h-8" />,
-    title: 'Investment Advisory',
-    desc: 'Expert guidance on ROI-driven investments tailored to your financial goals.',
-  },
-];
+
 
 function StarRating({ count }) {
   return (
@@ -46,6 +27,7 @@ function StarRating({ count }) {
 
 export default function Home() {
   const { projects, testimonials, banner, settings } = useData();
+  const services = settings.services?.length ? settings.services : DEFAULT_SERVICES;
   const displayTestimonials = testimonials.filter(t => t.status === 'Active').slice(0, 3);
 
   return (
@@ -146,10 +128,15 @@ export default function Home() {
               <div className="relative bg-white border border-gray-200 p-2 shadow-sm">
                 <img
                   src={settings.aboutImg
-                    ? (settings.aboutImg.startsWith('/uploads') ? `https://manchi-elite-props-backend.onrender.com${settings.aboutImg}` : settings.aboutImg)
+                    ? (settings.aboutImg.startsWith('/uploads') ? `https://manchieliteprops.com${settings.aboutImg}` : settings.aboutImg)
                     : 'https://images.unsplash.com/photo-1560520653-9e0e4c89eb11?w=900&q=90'}
                   alt="About Manchi Elite Props"
                   className="w-full h-[460px] object-cover" />
+
+                {/* Logo in top-right corner of photo */}
+                <div className="absolute top-4 right-4 bg-[#0d0d0d]/90 border-b-2 border-[#c9a84c] px-3 py-2">
+                  <img src={logo} alt="Manchi Elite Props logo" className="h-12 w-auto" />
+                </div>
 
                 {(settings.aboutBadgeNum || settings.aboutBadgeText) && (
                   <div className="absolute left-6 bottom-6 flex items-center gap-4 bg-[#0d0d0d]/90 border-l-2 border-[#c9a84c] px-5 py-4">
@@ -222,26 +209,26 @@ export default function Home() {
           <div className="text-center mb-16">
             <div className="flex items-center justify-center gap-3 mb-4">
               <div className="w-10 h-px bg-gold/60" />
-              <p className="text-gold tracking-[0.4em] uppercase text-base font-body">What We Offer</p>
+              <p className="text-gold tracking-[0.4em] uppercase text-base font-body">{settings.servicesLabel || 'What We Offer'}</p>
               <div className="w-10 h-px bg-gold/60" />
             </div>
             <h2 className="font-heading text-4xl md:text-5xl font-bold text-white mb-4">
-              Our <span className="gold-text">Services</span>
+              {settings.servicesHeading ?? 'Our'} <span className="gold-text">{settings.servicesHeadingGold || 'Services'}</span>
             </h2>
             <div className="w-16 h-px bg-gold mx-auto" />
           </div>
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {services.map(({ icon, title, desc }, i) => (
-              <div key={title}
+              <div key={title + i}
                 className="group relative border border-white/10 hover:border-gold/50 p-8 transition-all duration-500 hover:-translate-y-2 overflow-hidden cursor-default">
                 {/* Hover bg fill */}
                 <div className="absolute inset-0 bg-gold-gradient opacity-0 group-hover:opacity-5 transition-opacity duration-500" />
                 {/* Number */}
                 <span className="absolute top-4 right-5 font-heading text-5xl font-black text-white/5 group-hover:text-gold/10 transition-colors duration-300">
-                  0{i + 1}
+                  {String(i + 1).padStart(2, '0')}
                 </span>
-                <div className="text-gold mb-6 group-hover:scale-110 transition-transform duration-300">{icon}</div>
+                <div className="text-gold mb-6 group-hover:scale-110 transition-transform duration-300"><ServiceIcon name={icon} /></div>
                 <h3 className="font-heading text-xl font-bold text-white mb-3">{title}</h3>
                 <p className="text-white/50 text-base leading-relaxed">{desc}</p>
                 <div className="mt-6 w-0 h-0.5 bg-gold group-hover:w-12 transition-all duration-500" />
@@ -387,7 +374,7 @@ export default function Home() {
       ══════════════════════════════════════════ */}
       <section className="relative py-28 overflow-hidden">
         <div className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: `url('https://images.unsplash.com/photo-1560520653-9e0e4c89eb11?w=1400&q=80')` }} />
+          style={{ backgroundImage: `url('https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=1600&q=80')` }} />
         <div className="absolute inset-0 bg-gradient-to-r from-[#0d0d0d]/95 via-[#0d0d0d]/80 to-[#0d0d0d]/60" />
         <div className="absolute top-0 left-0 w-full h-1 bg-gold-gradient" />
 

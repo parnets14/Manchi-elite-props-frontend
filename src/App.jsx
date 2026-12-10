@@ -12,6 +12,8 @@ import Projects from './pages/Projects';
 import ProjectDetail from './pages/ProjectDetail';
 import Blog from './pages/Blog';
 import Contact from './pages/Contact';
+import Lands from './pages/Lands';
+import LandDetail from './pages/LandDetail';
 
 // Admin
 import { AuthProvider } from './admin/context/AuthContext';
@@ -24,6 +26,7 @@ import AdminLogin from './admin/pages/Login';
 import Dashboard from './admin/pages/Dashboard';
 import AdminProjects from './admin/pages/Projects';
 import AdminEnquiries from './admin/pages/Enquiries';
+import AdminLands from './admin/pages/Lands';
 import AdminBlogs from './admin/pages/Blogs';
 import AdminTestimonials from './admin/pages/Testimonials';
 import AdminSettings from './admin/pages/Settings';
@@ -50,6 +53,8 @@ function PublicLayout() {
           <Route path="/projects/:id" element={<ProjectDetail />} />
           <Route path="/blog"     element={<Blog />} />
           <Route path="/contact"  element={<Contact />} />
+          <Route path="/lands" element={<Lands />} />
+          <Route path="/lands/:id" element={<LandDetail />} />
           <Route path="*" element={
             <div className="min-h-screen flex items-center justify-center text-center px-6 pt-20">
               <div>
@@ -82,6 +87,7 @@ function AdminRoutes() {
               <Route path="contact-page" element={<AdminContact />} />
               <Route path="projects"     element={<AdminProjects />} />
               <Route path="enquiries"    element={<AdminEnquiries />} />
+              <Route path="lands"        element={<AdminLands />} />
               <Route path="blogs"        element={<AdminBlogs />} />
               <Route path="testimonials" element={<AdminTestimonials />} />
               <Route path="settings"     element={<AdminSettings />} />

@@ -4,7 +4,7 @@ import {
   MdDashboard, MdImage, MdApartment, MdContactPhone,
   MdEmail, MdArticle, MdStar, MdSettings,
   MdMenu, MdClose, MdLogout, MdNotifications,
-  MdOpenInNew, MdChevronLeft, MdChevronRight, MdInfoOutline,
+  MdOpenInNew, MdTerrain, MdChevronLeft, MdChevronRight, MdInfoOutline,
 } from 'react-icons/md';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -17,6 +17,7 @@ const NAV_ITEMS = [
   { label: 'Projects',     path: '/admin/projects',     icon: MdApartment    },
   { label: 'Contact Page', path: '/admin/contact-page', icon: MdContactPhone },
   { label: 'Enquiries',    path: '/admin/enquiries',    icon: MdEmail, badge: true },
+  { label: 'Lands For Sale', path: '/admin/lands', icon: MdTerrain },
   { label: 'Blog Posts',   path: '/admin/blogs',        icon: MdArticle      },
   { label: 'Testimonials', path: '/admin/testimonials', icon: MdStar         },
   { label: 'Settings',     path: '/admin/settings',     icon: MdSettings     },

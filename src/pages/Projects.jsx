@@ -256,12 +256,12 @@ export default function Projects() {
   return (
     <>
       {/* ── Hero ── */}
-      <section className="relative pt-36 pb-16 overflow-hidden">
+      <section className="relative pt-44 pb-28 md:min-h-[440px] flex items-end overflow-hidden">
         <div className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-          style={{ backgroundImage: `url('https://images.unsplash.com/photo-1560520653-9e0e4c89eb11?w=1400&q=80')` }} />
-        <div className="absolute inset-0 bg-black/70" />
+          style={{ backgroundImage: `url('https://images.unsplash.com/photo-1594484208280-efa00f96fc21?w=1800&q=80')` }} />
+        <div className="absolute inset-0 bg-black/60" />
         <div className="absolute top-0 left-0 w-full h-0.5 bg-gold-gradient" />
-        <div className="relative z-10 max-w-7xl mx-auto px-6">
+        <div className="relative z-10 max-w-7xl mx-auto px-6 w-full">
           <p className="text-white/50 text-sm mb-3">
             <Link to="/" className="hover:text-gold">Home</Link> <span className="mx-1">›</span>{' '}
             {oneBuilder ? (

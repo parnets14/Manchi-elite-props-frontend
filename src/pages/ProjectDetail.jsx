@@ -8,7 +8,7 @@ import CallBackModal from '../components/CallBackModal';
 import FloorPlansPricing from '../components/FloorPlansPricing';
 import { ConstructionIcon, CalendarIcon, BedIcon, SizeIcon, UnitsIcon, AreaIcon } from '../components/FactIcons';
 import {
-  parsePrice, formatLakhs, statusLabel, digitsOnly, mapUrl, whatsappUrl, youtubeEmbed, youtubeThumb, bhkSummary,
+  parsePrice, formatLakhs, statusLabel, digitsOnly, mapUrl, whatsappUrl, youtubeEmbed, youtubeThumb, bhkSummary, isVideoUrl,
 } from '../utils/projectUtils';
 import {
   MdOutlineLocationOn, MdOutlineShare, MdOutlineLocalOffer,
@@ -67,7 +67,9 @@ function Lightbox({ items, start, onClose }) {
             <MdChevronLeft className="w-7 h-7" />
           </button>
         )}
-        <img src={item.src} alt={item.title || ''} className="max-h-[80vh] max-w-full object-contain" />
+        {isVideoUrl(item.src)
+          ? <video key={item.src} src={item.src} controls autoPlay className="max-h-[80vh] max-w-full" />
+          : <img src={item.src} alt={item.title || ''} className="max-h-[80vh] max-w-full object-contain" />}
         {n > 1 && (
           <button onClick={next} className="absolute right-4 w-11 h-11 rounded-full bg-white/10 hover:bg-gold text-white flex items-center justify-center">
             <MdChevronRight className="w-7 h-7" />
@@ -79,7 +81,9 @@ function Lightbox({ items, start, onClose }) {
           {items.map((it, idx) => (
             <button key={it.src + idx} onClick={() => setI(idx)}
               className={`w-20 h-14 shrink-0 overflow-hidden border-2 ${idx === i ? 'border-gold' : 'border-transparent opacity-60 hover:opacity-100'}`}>
-              <img src={it.src} alt="" className="w-full h-full object-cover" />
+              {isVideoUrl(it.src)
+                ? <video src={it.src} muted preload="metadata" className="w-full h-full object-cover" />
+                : <img src={it.src} alt="" className="w-full h-full object-cover" />}
             </button>
           ))}
         </div>
@@ -207,6 +211,7 @@ export default function ProjectDetail() {
     if (!p) return [];
     return [...new Set([p.img, ...(p.gallery || [])].filter(Boolean))].map(src => ({ src, title: p.name }));
   }, [p]);
+  const stills = photos.filter(x => !isVideoUrl(x.src));
   // Floor plan images from configurations first, then any extra plan uploads
   const plans = useMemo(() => {
     const fromConfigs = (p?.configs || []).filter(c => c.img).map(c => ({ src: c.img, title: [c.bhk, c.size].filter(Boolean).join(' - ') }));
@@ -422,7 +427,7 @@ export default function ProjectDetail() {
             {/* Photos tile */}
             <button onClick={() => photos.length && setLightbox({ items: photos, start: photos.length > 1 ? 1 : 0 })}
               className="relative hidden md:block rounded-xl overflow-hidden bg-gray-100 group">
-              {(photos[1] || photos[0]) && <img src={(photos[1] || photos[0]).src} alt="" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />}
+              {stills[0] && <img src={stills[0].src} alt="" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />}
               <span className="absolute bottom-3 left-3 flex items-center gap-1 bg-white text-gray-900 text-xs font-semibold px-3 py-1.5 rounded-md shadow">
                 <MdPhotoLibrary className="w-4 h-4" /> {photos.length > 1 ? `+${photos.length - 1} Photos` : 'View Photo'}
               </span>
@@ -442,8 +447,8 @@ export default function ProjectDetail() {
             {/* Video tile */}
             <button onClick={() => (p.video ? setShowVideo(true) : photos.length && setLightbox({ items: photos, start: 0 }))}
               className="relative hidden md:block md:col-span-2 rounded-xl overflow-hidden bg-gray-900 group">
-              {(youtubeThumb(p.video) || photos[2]?.src || p.img) && (
-                <img src={youtubeThumb(p.video) || photos[2]?.src || p.img} alt="" className="w-full h-full object-cover opacity-80 transition-transform duration-700 group-hover:scale-105" />
+              {(youtubeThumb(p.video) || stills[1]?.src || p.img) && (
+                <img src={youtubeThumb(p.video) || stills[1]?.src || p.img} alt="" className="w-full h-full object-cover opacity-80 transition-transform duration-700 group-hover:scale-105" />
               )}
               {p.video ? (
                 <>
@@ -638,7 +643,9 @@ export default function ProjectDetail() {
                 {photos.map((ph, i) => (
                   <button key={ph.src + i} onClick={() => setLightbox({ items: photos, start: i })}
                     className="h-40 rounded-lg overflow-hidden group">
-                    <img src={ph.src} alt="" loading="lazy" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                    {isVideoUrl(ph.src)
+                      ? <video src={ph.src} muted preload="metadata" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                      : <img src={ph.src} alt="" loading="lazy" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />}
                   </button>
                 ))}
               </div>

@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-// All requests go through Vite's proxy in dev → https://manchi-elite-props-backend.onrender.com
+// All requests go through Vite's proxy in dev → https://manchieliteprops.com
 const api = axios.create({
   baseURL: '/api',
   headers: { 'Content-Type': 'application/json' },
@@ -67,6 +67,16 @@ export const enquiriesAPI = {
 };
 
 // ── Banner ────────────────────────────────────────────────────────────────────
+// -- Lands for sale --
+export const landsAPI = {
+  getAll      : (params)   => api.get('/lands', { params }),          // public
+  getOne      : (id)       => api.get(`/lands/${id}`),             // public
+  getAllAdmin : ()         => api.get('/lands/admin/all'),
+  create      : (data)     => api.post('/lands', data),
+  update      : (id, data) => api.put(`/lands/${id}`, data),
+  remove      : (id)       => api.delete(`/lands/${id}`),
+};
+
 export const bannerAPI = {
   get    : ()      => api.get('/banner'),
   update : (data)  => api.put('/banner', data),

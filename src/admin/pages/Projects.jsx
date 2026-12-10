@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useData } from '../context/DataContext';
 import { uploadAPI } from '../../services/api';
+import { isVideoUrl } from '../../utils/projectUtils';
 import { getMapEmbedSrc } from '../../utils/contactUtils';
 import { exportProjects, parseProjectsFile } from '../../utils/projectExcel';
 import {
@@ -121,7 +122,7 @@ const ZONE_OPTIONS   = ['East', 'North', 'South', 'Central', 'West'];
 const EMPTY = {
   name: '', type: 'Residential', category: 'apartment',
   location: '', zone: '', mapLink: '', price: '', area: '', bedrooms: '',
-  status: 'Ongoing', featured: false, img: '', desc: '',
+  status: 'Ongoing', featured: false, homePriority: 0, img: '', desc: '',
   rera: '', possession: '', units: '', totalArea: '', pricePerSqft: '',
   towers: '', availability: '', landmark: '', approval: '', katha: '',
   highlightsText: '', configs: [],
@@ -426,9 +427,9 @@ export default function AdminProjects() {
   const uploadMany = async (files, kind, onUrl) => {
     const list = [...files];
     if (!list.length) return;
-    const okType = kind === 'video' ? /^video\// : kind === 'pdf' ? /^application\/pdf$/ : /^image\//;
+    const okType = kind === 'video' ? /^video\// : kind === 'pdf' ? /^application\/pdf$/ : kind === 'gallery' ? /^(image|video)\// : /^image\//;
     if (list.some(f => !okType.test(f.type))) {
-      setMediaErr(kind === 'video' ? 'Please choose a video file (MP4, WebM, MOV).' : kind === 'pdf' ? 'Please choose a PDF file.' : 'Please choose image files only.');
+      setMediaErr(kind === 'video' ? 'Please choose a video file (MP4, WebM, MOV).' : kind === 'pdf' ? 'Please choose a PDF file.' : (kind === 'gallery' ? 'Please choose image or video files only.' : 'Please choose image files only.'));
       return;
     }
     setMediaBusy(kind); setMediaErr('');
@@ -676,6 +677,13 @@ export default function AdminProjects() {
                 </div>
                 <span className="text-gray-500 text-sm">Mark as Featured (shown first on the home page)</span>
               </label>
+              <Field label="Home Page Priority">
+                <input type="number" min="0" step="1" placeholder="e.g. 1 = shown first, 2 = second (0 or empty = no preference)"
+                  value={form.homePriority || ''}
+                  onChange={e => sf('homePriority', Math.max(0, parseInt(e.target.value, 10) || 0))}
+                  className={inp} />
+                <p className="text-gray-400 text-xs mt-1.5">Projects with a priority come first on the home page, lowest number first. The rest follow (featured ones before the others).</p>
+              </Field>
             </Section>
 
             {/* 2 ── Builder */}
@@ -729,11 +737,13 @@ export default function AdminProjects() {
                   onRemove={() => sf('img', '')}
                 />
               </Field>
-              <Field label={`More Photos (${form.gallery.length})`}>
+              <Field label={`More Photos & Videos (${form.gallery.length})`}>
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                   {form.gallery.map((url, i) => (
                     <div key={url + i} className="relative aspect-[4/3] border border-gray-200 bg-gray-50 overflow-hidden group">
-                      <img src={url} alt="" className="w-full h-full object-cover" onError={e => { e.target.style.opacity = 0.2; }} />
+                      {isVideoUrl(url)
+                        ? <video src={url} muted preload="metadata" className="w-full h-full object-cover" />
+                        : <img src={url} alt="" className="w-full h-full object-cover" onError={e => { e.target.style.opacity = 0.2; }} />}
                       <span className="absolute top-1 left-1 bg-black/60 text-white text-[10px] font-bold px-1.5 py-0.5">{i + 2}</span>
                       <div className="absolute inset-x-0 bottom-0 flex opacity-0 group-hover:opacity-100 transition-opacity">
                         <button type="button" title="Use as the main image"
@@ -751,11 +761,11 @@ export default function AdminProjects() {
                   <label className="aspect-[4/3] border-2 border-dashed border-gray-300 flex flex-col items-center justify-center gap-1 text-gray-400 hover:border-[#c9a84c] hover:text-[#c9a84c] cursor-pointer text-xs text-center px-1">
                     {mediaBusy === 'gallery' ? <AiOutlineLoading3Quarters className="animate-spin text-lg" /> : <MdAdd className="text-xl" />}
                     {mediaBusy === 'gallery' ? 'Uploading…' : 'Add photos'}
-                    <input type="file" accept="image/*" multiple className="hidden"
+                    <input type="file" accept="image/*,video/*" multiple className="hidden"
                       onChange={e => { const files = e.target.files; uploadMany(files, 'gallery', url => setForm(f => ({ ...f, gallery: [...f.gallery, url] }))); e.target.value = ''; }} />
                   </label>
                 </div>
-                <p className="text-gray-400 text-xs mt-1.5">Select several photos at once. They appear in the card slider and the project page gallery.</p>
+                <p className="text-gray-400 text-xs mt-1.5">Select several photos or videos (MP4, WebM, MOV) at once. They appear in the card slider and the project page gallery.</p>
               </Field>
               {mediaErr && (
                 <p className="text-red-400 text-xs flex items-center gap-1.5"><MdErrorOutline className="w-3.5 h-3.5" />{mediaErr}</p>

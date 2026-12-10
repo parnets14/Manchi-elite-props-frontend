@@ -7,11 +7,11 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'https://manchi-elite-props-backend.onrender.com',
+        target: 'https://manchieliteprops.com',
         changeOrigin: true,
       },
       '/uploads': {
-        target: 'https://manchi-elite-props-backend.onrender.com',
+        target: 'https://manchieliteprops.com',
         changeOrigin: true,
       },
     },

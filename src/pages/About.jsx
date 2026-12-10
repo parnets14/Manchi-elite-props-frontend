@@ -1,4 +1,4 @@
-﻿import { Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useData } from '../admin/context/DataContext';
 import { getAboutIcon } from '../utils/aboutIcons';
 
@@ -27,20 +27,7 @@ const process = [
   { title: 'Registration & Handover', desc: "We stay with you through registration, handover inspection, and beyond — until you're fully settled." },
 ];
 
-const locations = [
-  { area: 'Gachibowli',         type: 'IT Corridor' },
-  { area: 'HITEC City',         type: 'Tech Hub' },
-  { area: 'Financial District', type: 'Commercial Zone' },
-  { area: 'Narsingi',           type: 'Premium Villas' },
-  { area: 'Kondapur',           type: 'Residential' },
-  { area: 'Manikonda',          type: 'Affordable Homes' },
-  { area: 'Kokapet',            type: 'Emerging Zone' },
-  { area: 'Shamshabad',         type: 'Plotted Dev.' },
-  { area: 'Maheshwaram',        type: 'Luxury Villas' },
-  { area: 'Miyapur',            type: 'Metro Corridor' },
-  { area: 'Kompally',           type: 'North Bangalore' },
-  { area: 'Bibinagar',          type: 'Township Zone' },
-];
+// 'Areas We Serve' comes from Admin -> About Page -> Areas We Serve
 
 const certifications = [
   { icon: 'bank',     title: 'RERA Registered',      sub: 'Telangana RERA' },
@@ -77,6 +64,7 @@ export default function About() {
   // Editable from Admin → About Page
   const whyUs      = a.whyUs || [];
   const team       = a.team  || [];
+  const locations  = a.locations || [];
   const storyParas = (a.storyText || '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
 
   return (
@@ -84,7 +72,7 @@ export default function About() {
       {/* ── Hero (fixed content) ── */}
       <section className="relative pt-40 pb-24 overflow-hidden">
         <div className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-          style={{ backgroundImage: `url('https://images.unsplash.com/photo-1486325212027-8081e485255e?w=1400&q=80')` }} />
+          style={{ backgroundImage: `url('https://images.unsplash.com/photo-1613490493576-7fde63acd811?w=1600&q=80')` }} />
         <div className="absolute inset-0 bg-black/70" />
         <div className="absolute top-0 left-0 w-full h-0.5 bg-gold-gradient" />
 

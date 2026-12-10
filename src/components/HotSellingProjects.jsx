@@ -42,7 +42,9 @@ export default function HotSellingProjects({ projects = [], limit = 10 }) {
   const [canNext, setCanNext] = useState(false);
 
   const list = useMemo(() => {
-    const ordered = [...projects.filter(p => p.featured), ...projects.filter(p => !p.featured)];
+    const prioritised = projects.filter(p => p.homePriority > 0).sort((a, b) => a.homePriority - b.homePriority);
+    const rest = projects.filter(p => !(p.homePriority > 0));
+    const ordered = [...prioritised, ...rest.filter(p => p.featured), ...rest.filter(p => !p.featured)];
     const filtered = zone === 'all' ? ordered : ordered.filter(p => getZone(p) === zone);
     return filtered.slice(0, limit);
   }, [projects, zone, limit]);

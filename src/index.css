@@ -111,3 +111,6 @@
 .footer-dark .text-white\/40,
 .footer-dark .text-white\/30,
 .footer-dark .text-white\/20 { color: unset !important; }
+
+@keyframes tProgress { from { width: 0%; } to { width: 100%; } }
+.animate-tProgress { animation: tProgress 4s linear forwards; }

@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useData } from '../admin/context/DataContext';
 import { MdOutlineHome, MdStar, MdOutlineSms, MdOutlineVerifiedUser, MdOutlineArrowForward, MdOutlineLocationOn, MdOutlinePaid, MdOutlineGroups, MdOutlinePublic, MdOutlineFavoriteBorder, MdVerified } from 'react-icons/md';
@@ -28,7 +29,18 @@ function StarRating({ count }) {
 export default function Home() {
   const { projects, testimonials, banner, settings } = useData();
   const services = settings.services?.length ? settings.services : DEFAULT_SERVICES;
-  const displayTestimonials = testimonials.filter(t => t.status === 'Active').slice(0, 3);
+  const activeTestimonials = testimonials.filter(t => t.status === 'Active');
+  const PER_PAGE = 1;
+  const pageCount = Math.ceil(activeTestimonials.length / PER_PAGE);
+  const [tPage, setTPage] = useState(0);
+  const [tPaused, setTPaused] = useState(false);
+  useEffect(() => {
+    if (pageCount <= 1 || tPaused) return;
+    const id = setInterval(() => setTPage(p => (p + 1) % pageCount), 4000);
+    return () => clearInterval(id);
+  }, [pageCount, tPaused]);
+  const currentPage = pageCount ? tPage % pageCount : 0;
+  const displayTestimonials = activeTestimonials.slice(currentPage * PER_PAGE, currentPage * PER_PAGE + PER_PAGE);
 
   return (
     <>
@@ -309,43 +321,69 @@ export default function Home() {
             <div className="w-14 h-0.5 bg-gold-gradient mx-auto mt-4" />
           </div>
 
-          {/* Cards */}
-          <div className="grid md:grid-cols-3 gap-5">
-            {displayTestimonials.map(({ id, name, role, text, rating }) => (
-              <div key={id || name}
-                className="group relative bg-white border border-gray-100 hover:border-gold/30 hover:shadow-lg shadow-sm transition-all duration-300 hover:-translate-y-0.5 overflow-hidden">
-
-                {/* Top gold bar */}
-                <div className="h-[3px] w-full bg-gold-gradient" />
-
-                <div className="p-5">
-                  {/* Stars + quote */}
-                  <div className="flex items-center justify-between mb-3">
-                    <StarRating count={rating} />
-                    <RiDoubleQuotesL className="w-6 h-6 text-gold/20 group-hover:text-gold/40 transition-colors shrink-0" />
-                  </div>
-
-                  {/* Review */}
-                  <p className="text-gray-500 text-xs leading-relaxed mb-4">"{text}"</p>
-
-                  {/* Divider */}
-                  <div className="h-px bg-gray-100 mb-3" />
-
-                  {/* Author */}
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-gold/10 border border-gold/25 flex items-center justify-center text-gold font-heading font-black text-xs shrink-0">
-                      {name.charAt(0)}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-heading font-bold text-gray-900 text-xs">{name}</p>
-                      <p className="text-gray-400 text-[10px] mt-0.5">{role}</p>
-                    </div>
-                    <MdVerified className="w-4 h-4 text-gray-200 group-hover:text-gold/40 transition-colors shrink-0" />
-                  </div>
+          {/* Testimonial carousel: 3 visible, middle highlighted, moves one at a time */}
+          {activeTestimonials.length > 0 && (() => {
+            const n = activeTestimonials.length;
+            const offsets = n >= 3 ? [-1, 0, 1] : n === 2 ? [0, 1] : [0];
+            return (
+              <div onMouseEnter={() => setTPaused(true)} onMouseLeave={() => setTPaused(false)}>
+                <div className="grid md:grid-cols-3 gap-5 items-center max-w-5xl mx-auto">
+                  {offsets.map((off) => {
+                    const idx = (currentPage + off + n) % n;
+                    const { id, name, role, text, rating } = activeTestimonials[idx];
+                    const active = off === 0;
+                    return (
+                      <div key={(id || name) + '-' + idx}
+                        onClick={() => !active && setTPage(idx)}
+                        className={'animate-fadeIn relative overflow-hidden bg-white border transition-all duration-500 ' +
+                          (active
+                            ? 'border-gold/40 shadow-xl md:scale-105 z-10'
+                            : 'hidden md:block border-gray-100 shadow-sm cursor-pointer hover:border-gold/30')}>
+                        <div className="h-[3px] w-full bg-gold-gradient" />
+                        <div className="p-5">
+                          <div className="flex items-center justify-between mb-2">
+                            <StarRating count={rating} />
+                            <RiDoubleQuotesL className="w-6 h-6 text-gold/25 shrink-0" />
+                          </div>
+                          <p className="text-gray-500 text-xs leading-relaxed mb-4 min-h-[64px]">"{text}"</p>
+                          <div className="h-px bg-gray-100 mb-3" />
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-full bg-gold/10 border border-gold/25 flex items-center justify-center text-gold font-heading font-black text-xs shrink-0">
+                              {name.charAt(0)}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-heading font-bold text-gray-900 text-xs">{name}</p>
+                              <p className="text-gray-400 text-[10px] mt-0.5">{role}</p>
+                            </div>
+                            <MdVerified className={'w-4 h-4 shrink-0 ' + (active ? 'text-gold' : 'text-gray-200')} />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
+
+                {n > 1 && (
+                  <div className="mt-8 flex items-center justify-center gap-4">
+                    <button onClick={() => setTPage((currentPage - 1 + n) % n)} aria-label="Previous testimonial"
+                      className="w-10 h-10 flex items-center justify-center border border-gold/40 text-gold hover:bg-gold hover:text-white transition-colors">
+                      <MdOutlineArrowForward className="w-5 h-5 rotate-180" />
+                    </button>
+                    <div className="flex gap-2">
+                      {activeTestimonials.map((_, i) => (
+                        <button key={i} onClick={() => setTPage(i)} aria-label={'Show testimonial ' + (i + 1)}
+                          className={'h-2 rounded-full transition-all ' + (i === currentPage ? 'w-6 bg-gold' : 'w-2 bg-gray-300')} />
+                      ))}
+                    </div>
+                    <button onClick={() => setTPage((currentPage + 1) % n)} aria-label="Next testimonial"
+                      className="w-10 h-10 flex items-center justify-center border border-gold/40 text-gold hover:bg-gold hover:text-white transition-colors">
+                      <MdOutlineArrowForward className="w-5 h-5" />
+                    </button>
+                  </div>
+                )}
               </div>
-            ))}
-          </div>
+            );
+          })()}
 
           {/* Bottom bar */}
           <div className="mt-12 pt-8 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-5">
